@@ -130,10 +130,9 @@ function Header({ active, lowEnd }: { active: string; lowEnd: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
   const normalDuration = adaptDuration(
     motionTokens.duration.normal,
-    false,
     lowEnd,
   );
 
@@ -305,7 +304,7 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
   const wallsY = useMotionValue(24);
   const stageOpacity = useMotionValue(1);
 
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   useEffect(() => {
     const heroEl = heroRef.current;
@@ -770,7 +769,7 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
     unfoldY,
   ]);
 
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   return (
     <section
@@ -1218,10 +1217,9 @@ function TrackDialog({
   const open = Boolean(track && selected !== null);
   const modalDuration = adaptDuration(
     motionTokens.duration.normal,
-    false,
     lowEnd,
   );
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   useFocusTrap(panelRef, open);
   useScrollLock(open);
@@ -1298,7 +1296,7 @@ function TrackDialog({
 function Tracks({ lowEnd }: { lowEnd: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
   const openButton = useRef<HTMLButtonElement | null>(null);
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
   const close = () => {
     setSelected(null);
     requestAnimationFrame(() =>
@@ -1828,10 +1826,9 @@ function Timeline({ lowEnd }: { lowEnd: boolean }) {
 
 function Rewards({ lowEnd }: { lowEnd: boolean }) {
   const [revealed, setRevealed] = useState<string | null>(null);
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
   const normalDuration = adaptDuration(
     motionTokens.duration.slow,
-    false,
     lowEnd,
   );
 
@@ -2063,7 +2060,7 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
 
   useMotionValueEvent(scrollYProgress, "change", syncGroundsProgress);
 
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   return (
     <section
@@ -2239,7 +2236,7 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
 
 function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   return (
     <section
@@ -2352,7 +2349,7 @@ function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
 }
 
 function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
-  const fastDuration = adaptDuration(motionTokens.duration.fast, false, lowEnd);
+  const fastDuration = adaptDuration(motionTokens.duration.fast, lowEnd);
 
   return (
     <section className="sponsors-band" aria-label="Sponsors and Registration">
@@ -2617,7 +2614,7 @@ export function Landing() {
   );
 
   return (
-    <MotionConfig reducedMotion="never">
+    <MotionConfig reducedMotion="user">
       <div ref={root} className="landing">
         <motion.div
           className="chronicle-progress"
