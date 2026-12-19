@@ -6,8 +6,13 @@ import {
   stagger,
   utils,
 } from "animejs";
+import { prefersReducedMotion } from "./motionTokens";
 
-export function initLandingAnime(root: HTMLElement, lowEnd: boolean): () => void {
+export function initLandingAnime(
+  root: HTMLElement,
+  lowEnd: boolean,
+): () => void {
+  if (prefersReducedMotion()) return () => {};
   const ease = cubicBezier(0.22, 1, 0.36, 1);
   const popSpring = spring({ mass: 1.05, stiffness: 88, damping: 15 });
   const dur = (ms: number) => (lowEnd ? Math.min(ms, 300) : ms);
@@ -431,6 +436,7 @@ export function animateTimelineCheckpointReveal(
   milestoneEl: HTMLElement,
   lowEnd: boolean,
 ) {
+  if (prefersReducedMotion()) return createTimeline();
   const ease = cubicBezier(0.22, 1, 0.36, 1);
   const dur = (ms: number) => (lowEnd ? Math.min(ms, 300) : ms);
   const textLines = milestoneEl.querySelectorAll(
