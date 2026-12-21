@@ -16,6 +16,11 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import type { z } from "zod";
+import type { ScanEmailJob } from "../modules/notifications/schema";
+import type { rejectionReason } from "../modules/submissions/scan-artifact";
+import type { pdfMetadata } from "../modules/submissions/scan-tools";
+
 export const globalRole = pgEnum("global_role", [
   "PARTICIPANT",
   "EVALUATOR",
@@ -254,6 +259,10 @@ export const submissionFiles = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "bigint" }).notNull(),
     checksumSha256: varchar("checksum_sha256").notNull(),
     scanStatus: scanStatus("scan_status").notNull().default("PENDING_SCAN"),
+    scanRejectionReason: varchar("scan_rejection_reason").$type<
+      z.infer<typeof rejectionReason>
+    >(),
+    pdfMetadata: jsonb("pdf_metadata").$type<z.infer<typeof pdfMetadata>>(),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -312,6 +321,25 @@ export const fileScanOutbox = pgTable(
   },
   (table) => [
     index("file_scan_outbox_pending_idx")
+      .on(table.nextAttemptAt, table.fileId)
+      .where(sql`${table.publishedAt} is null`),
+  ],
+);
+
+export const scanEmailOutbox = pgTable(
+  "scan_email_outbox",
+  {
+    fileId: uuid("file_id")
+      .primaryKey()
+      .references(() => submissionFiles.id),
+    payload: jsonb("payload").$type<ScanEmailJob>().notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("scan_email_outbox_pending_idx")
       .on(table.nextAttemptAt, table.fileId)
       .where(sql`${table.publishedAt} is null`),
   ],

@@ -267,6 +267,10 @@ The catalogue adds B-tree indexes on `domains (is_published, created_at, id)` an
 
 `submission_uploads` extends the core schema with short-lived upload intents. Each server-generated object key is bound to a team, its leader, the selected problem, and the declared file metadata. Completion marks the intent as consumed in the same transaction as the submission, its file, and the file-scan outbox row. New file rows also record the storage ETag for conditional reads by the scanner. The outbox is keyed by file ID so a retry always publishes the same logical job.
 
+### Scan verdicts and email outbox
+
+The scanner extends `submission_files` with a participant-safe rejection code and bounded PDF metadata (page count, title, and producer). It writes the file verdict, parent submission state, and one `scan_email_outbox` row per file in the same transaction. The outbox keeps a versioned job and stable delivery key derived from the file, template, and original uploader. Its retry marker records handoff to SQS.
+
 ### Better Auth persistence
 
 `users.id` is the shared UUID identity and `full_name` maps to Better Auth's name field. The issue #3 migration adds `users.image` for Better Auth's optional profile field and adds three tables:

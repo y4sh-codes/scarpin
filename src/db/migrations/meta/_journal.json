@@ -29,6 +29,13 @@
       "when": 1797754919051,
       "tag": "0003_submission_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797838578360,
+      "tag": "0004_scan_verdicts",
+      "breakpoints": true
     }
   ]
 }
