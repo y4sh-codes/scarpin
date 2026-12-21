@@ -36,6 +36,13 @@
       "when": 1797838578360,
       "tag": "0004_scan_verdicts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797842437071,
+      "tag": "0005_outbox_terminal_failures",
+      "breakpoints": true
     }
   ]
 }

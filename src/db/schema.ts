@@ -318,11 +318,13 @@ export const fileScanOutbox = pgTable(
       .notNull()
       .defaultNow(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
   },
   (table) => [
     index("file_scan_outbox_pending_idx")
       .on(table.nextAttemptAt, table.fileId)
-      .where(sql`${table.publishedAt} is null`),
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
   ],
 );
 
@@ -337,11 +339,13 @@ export const scanEmailOutbox = pgTable(
       .notNull()
       .defaultNow(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
   },
   (table) => [
     index("scan_email_outbox_pending_idx")
       .on(table.nextAttemptAt, table.fileId)
-      .where(sql`${table.publishedAt} is null`),
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
   ],
 );
 
