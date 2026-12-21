@@ -118,7 +118,7 @@ jobs:
       - name: Install scanner tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clamav-daemon poppler-utils
+          sudo apt-get install -y --no-install-recommends clamav-daemon poppler-utils python3-olefile python3-defusedxml
       - name: Verify scanner with PostgreSQL, MinIO and LocalStack
         env:
           SCARPIN_SCANNER_TEST_SERVICES: "1"
@@ -145,3 +145,8 @@ jobs:
           done
           test -S "$scanner_dir/clamd.sock" || { cat "$scanner_dir/clamd.log"; exit 1; }
           CLAMD_SOCKET_PATH="$scanner_dir/clamd.sock" bun test src/modules/submissions/scanner.e2e.test.ts
+      - name: Verify published upload image dependencies
+        run: |
+          docker build --target upload -t scarpin-upload-test -f Dockerfile.worker .
+          docker run --rm --entrypoint /bin/sh scarpin-upload-test -ec \
+            'test -x /usr/bin/pdfinfo && test -x /usr/bin/prlimit && /usr/bin/python3 -I -c "import defusedxml, olefile"'

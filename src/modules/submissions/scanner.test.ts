@@ -113,6 +113,7 @@ for (const renewalFails of [false, true]) {
       const receipt = "test-receipt";
       const fileId = crypto.randomUUID();
       let acknowledged = false;
+      let renewalAttempted = false;
       let processed = false;
       const renewed = Promise.withResolvers<void>();
       const send = spyOn(client, "send").mockImplementation(
@@ -135,6 +136,7 @@ for (const renewalFails of [false, true]) {
             };
           }
           if (command instanceof ChangeMessageVisibilityCommand) {
+            renewalAttempted = true;
             expect(command.input.ReceiptHandle).toBe(receipt);
             if (renewalFails) throw new Error("Visibility lost.");
             renewed.resolve();
@@ -166,6 +168,7 @@ for (const renewalFails of [false, true]) {
           5,
         );
         await consume(AbortSignal.timeout(2000), AbortSignal.timeout(2000));
+        expect(renewalAttempted).toBe(true);
         expect(acknowledged).toBe(!renewalFails);
       } finally {
         send.mockRestore();
@@ -174,3 +177,44 @@ for (const renewalFails of [false, true]) {
     },
   );
 }
+
+test("discards malformed scan messages with a receipt before looking up any job", async () => {
+  const client = new SQSClient({ region: "us-east-1" });
+  const sent = spyOn(client, "send").mockImplementation(
+    async (command: unknown) => {
+      if (command instanceof ReceiveMessageCommand) {
+        return {
+          Messages: [
+            { ReceiptHandle: "invalid-job-receipt", Body: "{bad-json" },
+          ],
+        };
+      }
+      if (command instanceof DeleteMessageCommand) {
+        expect(command.input.ReceiptHandle).toBe("invalid-job-receipt");
+        return {};
+      }
+      throw new Error("Unexpected queue operation.");
+    },
+  );
+  let ran = false;
+  try {
+    const consume = createScanConsumer(
+      client,
+      "http://queue.invalid",
+      async () => {
+        ran = true;
+        return "clean";
+      },
+    );
+    await consume(AbortSignal.timeout(2000), AbortSignal.timeout(2000));
+    expect(ran).toBe(false);
+    expect(
+      sent.mock.calls.some(
+        ([command]) => command instanceof DeleteMessageCommand,
+      ),
+    ).toBe(true);
+  } finally {
+    sent.mockRestore();
+    client.destroy();
+  }
+});

@@ -29,7 +29,7 @@ import { loadArtifact } from "./scan-artifact";
 import { createScanConsumer } from "./scan-consumer";
 import { fileScanJob } from "./scan-job";
 import { createScanProcessor } from "./scan-service";
-import { inspectPdf, scanForMalware } from "./scan-tools";
+import { inspectPdf, inspectPresentation, scanForMalware } from "./scan-tools";
 
 const cleanPdf = readFileSync(new URL("./fixtures/clean.pdf", import.meta.url));
 
@@ -165,6 +165,7 @@ test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
           ),
         malware: (bytes, abort) => scanForMalware(bytes, socket, abort),
         pdf: inspectPdf,
+        presentation: inspectPresentation,
       });
       const unavailable = createScanProcessor({
         database,
@@ -180,6 +181,7 @@ test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
           throw new Error("Scanner unavailable");
         },
         pdf: inspectPdf,
+        presentation: inspectPresentation,
       });
 
       await expect(unavailable(clean, signal)).rejects.toThrow();
@@ -194,6 +196,12 @@ test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
         .from(submissionFiles)
         .where(eq(submissionFiles.id, clean.fileId));
       expect(pending.scanStatus).toBe("PENDING_SCAN");
+      const [pendingSubmission] = await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.id, clean.submissionId));
+      expect(pendingSubmission.status).toBe("PENDING_SCAN");
+      expect(pendingSubmission.submittedAt).toBeNull();
 
       const consume = createScanConsumer(sqs, scanQueue, processor);
       for (const job of [clean, spoof, clean]) {
@@ -297,6 +305,40 @@ test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
         template: "file-rejected",
         reason: "FORMAT_MISMATCH",
       });
+      // Corrupt one published row on purpose. A retry must archive it before contacting SQS.
+      await db
+        .update(scanEmailOutbox)
+        .set({
+          publishedAt: null,
+          nextAttemptAt: new Date(0),
+          payload: { ...cleanEmail.payload, fileId: spoof.fileId },
+        })
+        .where(eq(scanEmailOutbox.fileId, clean.fileId));
+      expect(
+        await dispatchScanEmail(
+          database,
+          { client: sqs, url: emailQueue },
+          signal,
+        ),
+      ).toBe(true);
+      const [failed] = await db
+        .select()
+        .from(scanEmailOutbox)
+        .where(eq(scanEmailOutbox.fileId, clean.fileId));
+      expect(failed).toMatchObject({
+        publishedAt: null,
+        failureCode: "INVALID_PAYLOAD",
+      });
+      expect(failed.failedAt).toBeInstanceOf(Date);
+      expect(await processor(clean, signal)).toBe("duplicate");
+      expect(
+        await dispatchScanEmail(
+          database,
+          { client: sqs, url: emailQueue },
+          signal,
+        ),
+      ).toBe(false);
+
       if (process.env.SCARPIN_SCANNER_TEST_SIGNATURE === "1") {
         await expect(
           scanForMalware(
@@ -342,4 +384,31 @@ test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
     }
   },
   60_000,
+);
+
+test.skipIf(process.env.SCARPIN_SCANNER_TEST_SERVICES !== "1")(
+  "presentation parser rejects ZIPs with only plausible names and OLE header spoofs",
+  async () => {
+    const signal = AbortSignal.timeout(15_000);
+    const clean = readFileSync(
+      new URL("./fixtures/minimal.pptx", import.meta.url),
+    );
+    const spoofed = readFileSync(
+      new URL("./fixtures/spoofed.pptx", import.meta.url),
+    );
+    await inspectPresentation(clean, ".pptx", signal);
+    await expect(
+      inspectPresentation(spoofed, ".pptx", signal),
+    ).rejects.toMatchObject({
+      reason: "INVALID_PRESENTATION",
+    });
+    const ole = Buffer.alloc(512);
+    ole.set(Buffer.from("d0cf11e0a1b11ae1", "hex"));
+    await expect(
+      inspectPresentation(ole, ".ppt", signal),
+    ).rejects.toMatchObject({
+      reason: "INVALID_PRESENTATION",
+    });
+  },
+  20_000,
 );

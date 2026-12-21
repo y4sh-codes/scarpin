@@ -269,7 +269,7 @@ The catalogue adds B-tree indexes on `domains (is_published, created_at, id)` an
 
 ### Scan verdicts and email outbox
 
-The scanner extends `submission_files` with a participant-safe rejection code and bounded PDF metadata (page count, title, and producer). It writes the file verdict, parent submission state, and one `scan_email_outbox` row per file in the same transaction. The outbox keeps a versioned job and stable delivery key derived from the file, template, and original uploader. Its retry marker records handoff to SQS.
+The scanner extends `submission_files` with a participant-safe rejection code and bounded PDF metadata (page count, title, and producer). It writes the file verdict, parent submission state, and one `scan_email_outbox` row per file in the same transaction. The outbox keeps a versioned job and stable delivery key derived from the file, template, and original uploader. Its retry marker records handoff to SQS. Both outboxes retain permanently invalid jobs with a failure timestamp and code so operators can inspect and repair them without recurring sends.
 
 ### Better Auth persistence
 
@@ -733,7 +733,7 @@ Signing and completion share a limit of 20 requests per minute per signed-in use
 
 ### Test issue #7 on Ubuntu
 
-The upload worker consumes `file-scan`, reads the private object using its committed ETag, and checks the exact size, format signature, and SHA-256 before scanning with ClamAV. The configured maximum stays at or below 10 MiB. A clean submission records `CLEAN` and `SUBMITTED` and stores PDF page count, title, and producer when applicable. A confirmed invalid file records `REJECTED` with a safe reason code such as `FORMAT_MISMATCH`. Dependency failures and scanner limits that prevent a verdict leave the file pending for retry.
+The upload worker consumes `file-scan`, reads the private object using its committed ETag, and checks the exact size, format signature, and SHA-256 before scanning with ClamAV. The presentation validator parses the PowerPoint record streams for PPT and the presentation and slide XML for PPTX. The configured maximum stays at or below 10 MiB. A clean submission records `CLEAN` and `SUBMITTED` and stores PDF page count, title, and producer when applicable. A confirmed invalid file records `REJECTED` with a safe reason code such as `FORMAT_MISMATCH`. Dependency failures and scanner limits that prevent a verdict leave the file pending for retry.
 
 1. On the Ubuntu server, prepare a disposable checkout. Switch to the feature branch after it is published, or use `main` after merge.
 
@@ -744,7 +744,7 @@ The upload worker consumes `file-scan`, reads the private object using its commi
    just setup
    chmod 600 .env
    sudo apt-get update
-   sudo apt-get install -y clamav-daemon clamav-freshclam poppler-utils
+   sudo apt-get install -y clamav-daemon clamav-freshclam poppler-utils python3-olefile python3-defusedxml jq
    ```
 
    Use the disposable database, MinIO, and LocalStack values from the issue #6 runbook. Set a future `SUBMISSION_DEADLINE_UTC` for those smoke uploads. For live deployment, keep the R2 bucket private and set the scanner's bucket credential to read objects. Configure `SQS_FILE_SCAN_QUEUE_URL` and `SQS_EMAIL_QUEUE_URL` as separate queues. The scanner needs `ReceiveMessage`, `ChangeMessageVisibility`, and `DeleteMessage` on `file-scan`, and `SendMessage` on `email`.
@@ -816,8 +816,25 @@ The upload worker consumes `file-scan`, reads the private object using its commi
    Follow the issue #6 upload and completion steps in a fourth shell. Replace the line that writes the placeholder PDF with `cp src/modules/submissions/fixtures/clean.pdf "$file"`. Skip the issue #6 manual receive on `file-scan` while the worker is running. Poll the status endpoint until the scanner reports its verdict.
 
    ```bash
-   curl -fsS -b "$cookie" "$base/api/submissions/status?teamId=$team_id" \
-     | jq -e '.submission | .status == "SUBMITTED" and .scanStatus == "CLEAN"'
+   wait_for_verdict() {
+     local expected=$1 expected_scan=$2 status deadline=$((SECONDS + 120))
+     while (( SECONDS < deadline )); do
+       status=$(curl --max-time 5 -fsS -b "$cookie" "$base/api/submissions/status?teamId=$team_id") || return 1
+       if jq -e --arg status "$expected" --arg scan "$expected_scan" \
+         '.submission | .status == $status and .scanStatus == $scan' <<< "$status" > /dev/null; then
+         return 0
+       fi
+       if jq -e '.submission.status == "REJECTED" or .submission.status == "SUBMITTED"' \
+         <<< "$status" > /dev/null; then
+         printf 'Unexpected scan verdict: %s\n' "$status" >&2
+         return 1
+       fi
+       sleep 2
+     done
+     printf 'No scan verdict after 120 seconds.\n' >&2
+     return 1
+   }
+   wait_for_verdict SUBMITTED CLEAN
    docker compose exec -T postgres psql -U innofusion -d innofusion -v file_id="$file_id" <<'SQL'
    SELECT scan_status, scan_rejection_reason, pdf_metadata
      FROM submission_files WHERE id = :'file_id'::uuid;
@@ -826,7 +843,7 @@ The upload worker consumes `file-scan`, reads the private object using its commi
    SQL
    ```
 
-   Expect one page and a published `submission-clean` job. Repeat with a new test team and write `printf '%s\n' 'Not a PDF' > "$file"` instead. Expect `REJECTED`, `FORMAT_MISMATCH`, and a published `file-rejected` job. Issue #8 will consume those email jobs. A file whose scan cannot finish stays pending, and repeated delivery eventually reaches the configured DLQ. Restore the dependency before redriving those messages.
+   Expect one page and a published `submission-clean` job. Repeat with a new test team and write `printf '%s\n' 'Not a PDF' > "$file"` instead. Run `wait_for_verdict REJECTED REJECTED`. Expect `FORMAT_MISMATCH` and a published `file-rejected` job. Issue #8 will consume those email jobs. A file whose scan cannot finish stays pending, and repeated delivery eventually reaches the configured DLQ. The worker logs and discards malformed messages that have an SQS receipt but cannot identify an executable scan job. Restore the dependency before redriving those messages.
 
 5. For continuous deployment, create `/etc/systemd/system/innofusion-upload-worker.service` with your paths and service account. Keep the issue #6 file-scan dispatcher running separately.
 
@@ -860,7 +877,7 @@ The upload worker consumes `file-scan`, reads the private object using its commi
    sudo journalctl -u innofusion-upload-worker -n 50
    ```
 
-   One worker handles one scan at a time, renews SQS visibility during processing, and deletes the message after the verdict and email outbox commit. On shutdown it stops polling, gives active work eight seconds to finish, and exits within 12 seconds if dependencies stall. A repeat delivery reuses the committed outcome and outbox job. The email publisher retries unresolved sends after 30 seconds with the same delivery key.
+   One worker handles one scan at a time, renews SQS visibility during processing, and deletes the message after the verdict and email outbox commit. On shutdown it stops polling, gives active work eight seconds to finish, and exits within 12 seconds if dependencies stall. A repeat delivery reuses the committed outcome and outbox job. The email publisher retries unresolved sends after 30 seconds with the same delivery key. Invalid outbox rows are retained with `failed_at` and `failure_code` for operator repair.
 
    To stop the disposable stack, exit the smoke-test shell, stop the three running commands with Ctrl+C, then run `just docker-down`.
 
