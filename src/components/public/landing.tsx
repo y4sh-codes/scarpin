@@ -1940,7 +1940,7 @@ function ThemeMusic() {
       {/* biome-ignore lint/a11y/useMediaCaption: audio-only instrumental music */}
       <audio
         ref={audio}
-        src={`${atmosphereAsset}/magic-forest.mp3`}
+        src={`${atmosphereAsset}/hedwigs-theme.mp3`}
         preload="none"
         loop
         onPlaying={() => setPlaying(true)}
