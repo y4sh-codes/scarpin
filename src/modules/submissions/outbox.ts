@@ -1,14 +1,10 @@
-import { SendMessageCommand } from "@aws-sdk/client-sqs";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { z } from "zod";
 import { getDatabase } from "../../db";
 import { fileScanOutbox, submissionFiles } from "../../db/schema";
 import { loadRuntimeEnv } from "../../lib/env";
-import { log } from "../../lib/logger";
+import { publishOutboxJob } from "../../lib/outbox-publisher";
 import { getSqsClient } from "../../lib/sqs";
 import { fileScanJob } from "./scan-job";
-
-const messageResponse = z.object({ MessageId: z.string().min(1) });
 
 export function configureFileScanQueue(env = loadRuntimeEnv()) {
   return { client: getSqsClient(env), queueUrl: env.SQS_FILE_SCAN_QUEUE_URL };
@@ -28,77 +24,58 @@ export async function dispatchFileScan(
     signal,
   }: DispatchOptions = {},
 ) {
-  const timeout = AbortSignal.timeout(8000);
-  const dispatchSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-
-  return database.transactionWithSignal(dispatchSignal, async (tx) => {
-    await tx.execute(sql`set local statement_timeout = '6s'`);
-    const [row] = await tx
-      .select({
-        submissionId: submissionFiles.submissionId,
-        fileId: fileScanOutbox.fileId,
-        correlationId: fileScanOutbox.correlationId,
-        traceparent: fileScanOutbox.traceparent,
-      })
-      .from(fileScanOutbox)
-      .innerJoin(submissionFiles, eq(submissionFiles.id, fileScanOutbox.fileId))
-      .where(
-        and(
-          isNull(fileScanOutbox.publishedAt),
-          sql`${fileScanOutbox.nextAttemptAt} <= now()`,
-          fileId ? eq(fileScanOutbox.fileId, fileId) : undefined,
-        ),
-      )
-      .orderBy(asc(fileScanOutbox.nextAttemptAt), asc(fileScanOutbox.fileId))
-      .limit(1)
-      .for("update", { skipLocked: true, of: fileScanOutbox });
-    if (!row) return false;
-
-    // Hold only the outbox row lock during this bounded send. A crash before
-    // commit leaves the row eligible and the next send keeps the same job ID.
-    let sent = false;
-    try {
-      dispatchSignal.throwIfAborted();
-      const job = fileScanJob.parse({
+  return publishOutboxJob({
+    database,
+    client: queue.client,
+    queueUrl: queue.queueUrl,
+    parent: signal,
+    event: "submissions.scan_dispatch",
+    onInvalid: "retry",
+    async claim(tx) {
+      const [row] = await tx
+        .select({
+          submissionId: submissionFiles.submissionId,
+          fileId: fileScanOutbox.fileId,
+          correlationId: fileScanOutbox.correlationId,
+          traceparent: fileScanOutbox.traceparent,
+        })
+        .from(fileScanOutbox)
+        .innerJoin(
+          submissionFiles,
+          eq(submissionFiles.id, fileScanOutbox.fileId),
+        )
+        .where(
+          and(
+            isNull(fileScanOutbox.publishedAt),
+            isNull(fileScanOutbox.failedAt),
+            sql`${fileScanOutbox.nextAttemptAt} <= now()`,
+            fileId ? eq(fileScanOutbox.fileId, fileId) : undefined,
+          ),
+        )
+        .orderBy(asc(fileScanOutbox.nextAttemptAt), asc(fileScanOutbox.fileId))
+        .limit(1)
+        .for("update", { skipLocked: true, of: fileScanOutbox });
+      return row;
+    },
+    parse(row) {
+      const correlationId = fileScanJob.shape.correlationId.safeParse(
+        row.correlationId,
+      );
+      const traceparent = fileScanJob.shape.traceparent.safeParse(
+        row.traceparent ?? undefined,
+      );
+      // Queue identity comes from PostgreSQL relationships. Bad telemetry must not block the scan.
+      const job = fileScanJob.safeParse({
+        ...row,
         version: 1,
         type: "file-scan",
         jobId: row.fileId,
-        submissionId: row.submissionId,
-        fileId: row.fileId,
-        correlationId: row.correlationId,
-        traceparent: row.traceparent ?? undefined,
+        correlationId: correlationId.success ? correlationId.data : row.fileId,
+        traceparent: traceparent.success ? traceparent.data : undefined,
       });
-      const response = await queue.client.send(
-        new SendMessageCommand({
-          QueueUrl: queue.queueUrl,
-          MessageBody: JSON.stringify(job),
-        }),
-        {
-          abortSignal: AbortSignal.any([
-            dispatchSignal,
-            AbortSignal.timeout(4000),
-          ]),
-        },
-      );
-      messageResponse.parse(response);
-      sent = true;
-    } catch {
-      dispatchSignal.throwIfAborted();
-      log("error", "submissions.scan_dispatch_retry", {
-        fileId: row.fileId,
-        correlationId: row.correlationId,
-      });
-    }
-
-    dispatchSignal.throwIfAborted();
-    await tx
-      .update(fileScanOutbox)
-      .set(
-        sent
-          ? { publishedAt: sql`clock_timestamp()` }
-          : { nextAttemptAt: sql`clock_timestamp() + interval '30 seconds'` },
-      )
-      .where(eq(fileScanOutbox.fileId, row.fileId));
-    return true;
+      return job.success ? job.data : undefined;
+    },
+    save: async (tx, id, state) =>
+      tx.update(fileScanOutbox).set(state).where(eq(fileScanOutbox.fileId, id)),
   });
 }
