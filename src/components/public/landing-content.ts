@@ -246,7 +246,7 @@ export const milestones = [
     title: "Team Setup & Track Choice",
     dateAndTime: "Official Date · Time To Be Announced",
     description:
-      "Form your team of up to four builders and pick one of the seven domains.",
+      "Form your team of up to four builders and choose a discipline.",
     side: "right",
     artifact: null,
   },
@@ -323,8 +323,7 @@ export const faqs = [
   },
   {
     question: "What are the available tracks?",
-    answer:
-      "You can build across six disciplines: AI & ML, Blockchain & Web3, Web & App Dev, AR & VR, Med Tech, and Open Innovation.",
+    answer: `You can build across ${tracks.length} disciplines: ${tracks.map((track) => track.title).join(" · ")}.`,
   },
   {
     question: "Is there a registration fee?",

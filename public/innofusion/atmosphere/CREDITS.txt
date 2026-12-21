@@ -23,10 +23,10 @@ https://commons.wikimedia.org/wiki/File:Smoke_on_black.jpg
 https://creativecommons.org/licenses/by-sa/4.0/
 The resized, toned smoke.webp adaptation and the cropped, tinted wand-smoke.webp sprite are distributed under CC BY-SA 4.0.
 
-Hedwig's Theme — composed by John Williams, recreated by Kenez Nonwar
-https://www.youtube.com/watch?v=eHn8eF0nwD0
-The recording was provided by the artist for use in other work and re-encoded for background playback.
-https://drive.google.com/file/d/1sEOhJRV6CLJYx4v2CUTBayEmXd0ULjcv/view
+Magic Forest — Kevin MacLeod (incompetech.com), CC BY 4.0
+https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1600044
+https://creativecommons.org/licenses/by/4.0/
+The original composition and recording are offered by the composer. The site uses a re-encoded copy with short fades for looping playback.
 
 Eagle photographs and licenses
 ../loader/CREDITS.txt

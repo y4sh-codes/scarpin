@@ -1354,7 +1354,7 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
         className="disciplines"
         aria-labelledby="tracks-title"
       >
-        <Heading id="tracks-title" first="The Seven" accent="Domains">
+        <Heading id="tracks-title" first="Seven Magical" accent="Disciplines">
           Choose a banner to explore its challenges.
         </Heading>
 
@@ -1389,7 +1389,7 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
         </div>
 
         <div className="chapter-horizon">
-          <span>02 / The Seven Domains</span>
+          <span>02 / Seven Magical Disciplines</span>
         </div>
       </section>
       <TrackDialog
@@ -1940,7 +1940,7 @@ function ThemeMusic() {
       {/* biome-ignore lint/a11y/useMediaCaption: audio-only instrumental music */}
       <audio
         ref={audio}
-        src={`${atmosphereAsset}/hedwigs-theme.mp3`}
+        src={`${atmosphereAsset}/magic-forest.mp3`}
         preload="none"
         loop
         onPlaying={() => setPlaying(true)}

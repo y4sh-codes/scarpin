@@ -968,7 +968,7 @@ main:focus {
   padding: 10px 20px;
 }
 
-/* Chapter 02: The Seven Domains */
+/* Chapter 02: Seven Magical Disciplines */
 .disciplines {
   position: relative;
   z-index: 3;
@@ -2638,7 +2638,7 @@ main:focus {
 .arrival {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 160;
   background: #000;
   color: #fff;
   display: grid;

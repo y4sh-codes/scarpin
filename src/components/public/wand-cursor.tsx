@@ -118,7 +118,9 @@ export function WandCursor({
         !loaded ||
         event.pointerType !== "mouse" ||
         (event.target instanceof Element &&
-          event.target.closest("input, textarea, select, [contenteditable]"))
+          event.target.closest(
+            ".arrival, input, textarea, select, [contenteditable]",
+          ))
       ) {
         if (visible) clear();
         return;
