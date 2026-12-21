@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { InvalidArtifact } from "./scan-artifact";
@@ -119,6 +120,46 @@ export async function inspectPdf(bytes: Buffer, signal: AbortSignal) {
     });
     if (!result.success) throw new InvalidArtifact("INVALID_PDF");
     return result.data;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+export async function inspectPresentation(
+  bytes: Buffer,
+  extension: ".ppt" | ".pptx",
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const directory = await mkdtemp(join(tmpdir(), "scarpin-presentation-"));
+  try {
+    const path = join(directory, `artifact${extension}`);
+    await writeFile(path, bytes, { mode: 0o600, signal });
+    await execute(
+      "/usr/bin/prlimit",
+      [
+        "--as=268435456",
+        "--cpu=10",
+        "--",
+        "/usr/bin/python3",
+        "-I",
+        fileURLToPath(new URL("./check-presentation.py", import.meta.url)),
+        extension,
+        path,
+      ],
+      {
+        maxBuffer: 8192,
+        timeout: 12_000,
+        killSignal: "SIGKILL",
+        signal,
+        env: { LC_ALL: "C", NODE_ENV: "production" },
+      },
+    ).catch((error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === 10) {
+        throw new InvalidArtifact("INVALID_PRESENTATION");
+      }
+      throw new Error("Presentation validator unavailable.");
+    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

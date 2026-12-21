@@ -18,12 +18,11 @@ import { reportException } from "../../lib/sentry";
 import { fileScanJob } from "./scan-job";
 import type { createScanProcessor } from "./scan-service";
 
-const receivedMessage = z.object({
-  ReceiptHandle: z.string().min(1),
-  Body: z.string().min(1).max(4096),
-});
-
-const visibilityTimeout = 60;
+const receiptHandle = z.string().min(1);
+const body = z.string().min(1).max(4096);
+// The scan can spend 15s downloading, 25s scanning, 12s parsing and 12s in PostgreSQL.
+const scanTimeoutMs = 80_000;
+const visibilityTimeout = 90;
 
 export function createScanConsumer(
   client: SQSClient,
@@ -45,33 +44,42 @@ export function createScanConsumer(
     );
 
     if (pollSignal.aborted || !response.Messages?.length) return;
-    const message = receivedMessage.safeParse(response.Messages[0]);
-    if (!message.success) {
+    const message = response.Messages[0];
+    const receipt = receiptHandle.safeParse(message.ReceiptHandle);
+    if (!receipt.success) {
       log("error", "scanner.invalid_message");
       return;
     }
 
+    const acknowledge = (signal: AbortSignal) =>
+      client.send(
+        new DeleteMessageCommand({
+          QueueUrl: queueUrl,
+          ReceiptHandle: receipt.data,
+        }),
+        { abortSignal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) },
+      );
+
     let payload: unknown;
     try {
-      payload = JSON.parse(message.data.Body);
+      payload = JSON.parse(body.parse(message.Body));
     } catch {
-      log("error", "scanner.invalid_message");
-      return;
+      /* Invalid bodies have no runnable job. */
     }
     const parsed = fileScanJob.safeParse(payload);
     if (!parsed.success) {
       log("error", "scanner.invalid_message");
+      await acknowledge(workSignal);
       return;
     }
 
     const job = parsed.data;
-    const receipt = message.data.ReceiptHandle;
     const lease = new AbortController();
     const heartbeatStop = new AbortController();
     const scanSignal = AbortSignal.any([
       workSignal,
       lease.signal,
-      AbortSignal.timeout(55_000),
+      AbortSignal.timeout(scanTimeoutMs),
     ]);
     const renewalSignal = AbortSignal.any([scanSignal, heartbeatStop.signal]);
     const started = performance.now();
@@ -93,7 +101,7 @@ export function createScanConsumer(
               await client.send(
                 new ChangeMessageVisibilityCommand({
                   QueueUrl: queueUrl,
-                  ReceiptHandle: receipt,
+                  ReceiptHandle: receipt.data,
                   VisibilityTimeout: visibilityTimeout,
                 }),
                 {
@@ -118,18 +126,7 @@ export function createScanConsumer(
             await heartbeat;
           }
           scanSignal.throwIfAborted();
-          await client.send(
-            new DeleteMessageCommand({
-              QueueUrl: queueUrl,
-              ReceiptHandle: receipt,
-            }),
-            {
-              abortSignal: AbortSignal.any([
-                scanSignal,
-                AbortSignal.timeout(4000),
-              ]),
-            },
-          );
+          await acknowledge(workSignal);
           span.setAttribute("scanner.outcome", outcome);
           log("info", "scanner.handled", {
             outcome,

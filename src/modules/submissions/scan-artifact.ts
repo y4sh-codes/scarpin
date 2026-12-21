@@ -15,6 +15,7 @@ export const rejectionReason = z.enum([
   "MALWARE_DETECTED",
   "UNSCANNABLE_CONTENT",
   "INVALID_PDF",
+  "INVALID_PRESENTATION",
 ]);
 
 export class InvalidArtifact extends Error {

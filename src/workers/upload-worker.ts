@@ -13,7 +13,11 @@ import { dispatchScanEmail } from "../modules/notifications/service";
 import { loadArtifact } from "../modules/submissions/scan-artifact";
 import { createScanConsumer } from "../modules/submissions/scan-consumer";
 import { createScanProcessor } from "../modules/submissions/scan-service";
-import { inspectPdf, scanForMalware } from "../modules/submissions/scan-tools";
+import {
+  inspectPdf,
+  inspectPresentation,
+  scanForMalware,
+} from "../modules/submissions/scan-tools";
 
 const env = loadRuntimeEnv();
 const socketPath = z
@@ -69,6 +73,7 @@ const processJob = createScanProcessor({
     ),
   malware: (bytes, signal) => scanForMalware(bytes, socketPath, signal),
   pdf: inspectPdf,
+  presentation: inspectPresentation,
 });
 const consume = createScanConsumer(
   queue,

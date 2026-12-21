@@ -7,6 +7,11 @@ ENV NODE_ENV=production
 USER bun
 
 FROM worker AS upload
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils util-linux python3 python3-olefile python3-defusedxml \
+    && rm -rf /var/lib/apt/lists/*
+USER bun
 CMD ["bun", "src/workers/upload-worker.ts"]
 
 FROM worker AS email

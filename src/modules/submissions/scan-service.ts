@@ -11,7 +11,7 @@ import { scanEmailJob } from "../notifications/schema";
 import { InvalidArtifact, validateArtifact } from "./scan-artifact";
 import type { loadArtifact, rejectionReason } from "./scan-artifact";
 import type { fileScanJob } from "./scan-job";
-import type { inspectPdf } from "./scan-tools";
+import type { inspectPdf, inspectPresentation } from "./scan-tools";
 
 type Database = ReturnType<typeof openDatabase>;
 type Transaction = Parameters<Parameters<Database["db"]["transaction"]>[0]>[0];
@@ -84,9 +84,14 @@ async function hasRecordedVerdict(
         file.submissionStatus === "EVALUATED")) ||
     (file.scanStatus === "REJECTED" && file.submissionStatus === "REJECTED");
   const [notification] = await tx
-    .select({ payload: scanEmailOutbox.payload })
+    .select({
+      payload: scanEmailOutbox.payload,
+      failedAt: scanEmailOutbox.failedAt,
+    })
     .from(scanEmailOutbox)
     .where(eq(scanEmailOutbox.fileId, job.fileId));
+  // A terminal publisher failure is retained for repair. Re-scanning cannot repair that payload.
+  if (consistent && notification?.failedAt) return true;
   const recorded = scanEmailJob.safeParse(notification?.payload);
   if (
     !consistent ||
@@ -110,6 +115,7 @@ type ScanDependencies = {
   ) => Promise<Buffer>;
   malware: (bytes: Buffer, signal: AbortSignal) => Promise<void>;
   pdf: typeof inspectPdf;
+  presentation: typeof inspectPresentation;
 };
 
 export function createScanProcessor({
@@ -117,6 +123,7 @@ export function createScanProcessor({
   load,
   malware,
   pdf,
+  presentation,
 }: ScanDependencies) {
   return async (job: Job, signal: AbortSignal) => {
     const transaction = <T>(operation: (tx: Transaction) => Promise<T>) =>
@@ -135,6 +142,7 @@ export function createScanProcessor({
       const bytes = await load(original, signal);
       const { extension, checksumSha256 } = validateArtifact(bytes, original);
       await malware(bytes, signal);
+      if (extension !== ".pdf") await presentation(bytes, extension, signal);
       verdict = {
         kind: "clean",
         checksum: checksumSha256,
