@@ -269,7 +269,7 @@ The catalogue adds B-tree indexes on `domains (is_published, created_at, id)` an
 
 ### Scan verdicts and email outbox
 
-The scanner extends `submission_files` with a participant-safe rejection code and bounded PDF metadata (page count, title, and producer). It writes the file verdict, parent submission state, and one `scan_email_outbox` row per file in the same transaction. The outbox keeps a versioned job and stable delivery key derived from the file, template, and original uploader. Its retry marker records handoff to SQS. Both outboxes retain permanently invalid jobs with a failure timestamp and code so operators can inspect and repair them without recurring sends.
+The scanner extends `submission_files` with a participant-safe rejection code and bounded PDF metadata (page count, title, and producer). It writes the file verdict, parent submission state, and one `scan_email_outbox` row per file in the same transaction. The outbox keeps a versioned job and stable delivery key derived from the file, template, and original uploader. Its retry marker records handoff to SQS. The email outbox retains permanently invalid jobs with a failure timestamp and code. The file-scan publisher uses the file ID when a stored correlation ID is malformed and omits malformed trace context. A scan job that still fails validation stays eligible for retry while operators investigate the logged file ID. Run `just db-migrate` to requeue previously archived scan jobs whose file and submission are still pending.
 
 ### Better Auth persistence
 

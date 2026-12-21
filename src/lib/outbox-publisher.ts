@@ -7,12 +7,15 @@ import { log } from "./logger";
 type Database = ReturnType<typeof openDatabase>;
 type Transaction = Parameters<Parameters<Database["db"]["transaction"]>[0]>[0];
 
-export async function publishOutboxJob<Row extends { fileId: string }>({
+export async function publishOutboxJob<
+  Row extends { fileId: string; correlationId?: string },
+>({
   database,
   client,
   queueUrl,
   parent,
   event,
+  onInvalid = "archive",
   claim,
   parse,
   save,
@@ -22,6 +25,7 @@ export async function publishOutboxJob<Row extends { fileId: string }>({
   queueUrl: string;
   parent?: AbortSignal;
   event: string;
+  onInvalid?: "archive" | "retry";
   claim: (tx: Transaction) => Promise<Row | undefined>;
   parse: (row: Row) => object | undefined;
   save: (
@@ -42,14 +46,26 @@ export async function publishOutboxJob<Row extends { fileId: string }>({
     const row = await claim(tx);
     if (!row) return false;
     signal.throwIfAborted();
+    const correlationId = z.uuid().safeParse(row.correlationId);
+    const fields = {
+      fileId: row.fileId,
+      ...(correlationId.success && { correlationId: correlationId.data }),
+    };
+    const nextAttemptAt = sql`clock_timestamp() + interval '30 seconds'`;
 
     const job = parse(row);
     if (!job) {
-      await save(tx, row.fileId, {
-        failedAt: sql`clock_timestamp()`,
-        failureCode: "INVALID_PAYLOAD",
-      });
-      log("error", `${event}_invalid_payload`, { fileId: row.fileId });
+      await save(
+        tx,
+        row.fileId,
+        onInvalid === "retry"
+          ? { nextAttemptAt }
+          : {
+              failedAt: sql`clock_timestamp()`,
+              failureCode: "INVALID_PAYLOAD",
+            },
+      );
+      log("error", `${event}_invalid_payload`, fields);
       return true;
     }
 
@@ -67,15 +83,13 @@ export async function publishOutboxJob<Row extends { fileId: string }>({
       sent = true;
     } catch {
       signal.throwIfAborted();
-      log("error", `${event}_retry`, { fileId: row.fileId });
+      log("error", `${event}_retry`, fields);
     }
     signal.throwIfAborted();
     await save(
       tx,
       row.fileId,
-      sent
-        ? { publishedAt: sql`clock_timestamp()` }
-        : { nextAttemptAt: sql`clock_timestamp() + interval '30 seconds'` },
+      sent ? { publishedAt: sql`clock_timestamp()` } : { nextAttemptAt },
     );
     return true;
   });

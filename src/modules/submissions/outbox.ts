@@ -30,6 +30,7 @@ export async function dispatchFileScan(
     queueUrl: queue.queueUrl,
     parent: signal,
     event: "submissions.scan_dispatch",
+    onInvalid: "retry",
     async claim(tx) {
       const [row] = await tx
         .select({
@@ -57,12 +58,20 @@ export async function dispatchFileScan(
       return row;
     },
     parse(row) {
+      const correlationId = fileScanJob.shape.correlationId.safeParse(
+        row.correlationId,
+      );
+      const traceparent = fileScanJob.shape.traceparent.safeParse(
+        row.traceparent ?? undefined,
+      );
+      // Queue identity comes from PostgreSQL relationships. Bad telemetry must not block the scan.
       const job = fileScanJob.safeParse({
         ...row,
         version: 1,
         type: "file-scan",
         jobId: row.fileId,
-        traceparent: row.traceparent ?? undefined,
+        correlationId: correlationId.success ? correlationId.data : row.fileId,
+        traceparent: traceparent.success ? traceparent.data : undefined,
       });
       return job.success ? job.data : undefined;
     },
