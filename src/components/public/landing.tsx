@@ -18,19 +18,18 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import {
-  animateTimelineCheckpointReveal,
-  initLandingAnime,
-} from "@/lib/landingAnime";
+import { initLandingAnime } from "@/lib/landingAnime";
 import {
   adaptDuration,
   isLowEndDevice,
   motionTokens,
 } from "@/lib/motionTokens";
 import { Arrival } from "./arrival";
+import { WandCursor } from "./wand-cursor";
 import {
   faqs,
   keepers,
@@ -43,6 +42,7 @@ import {
 } from "./landing-content";
 
 const figmaAsset = "/innofusion/figma";
+const atmosphereAsset = "/innofusion/atmosphere";
 const registrationLink = "#registration";
 
 function useLowEndDevice() {
@@ -143,7 +143,25 @@ function Header({
   const [expanded, setExpanded] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const desktopNav = useRef<HTMLElement>(null);
   const { fastDuration, normalDuration } = useAdaptedDurations(lowEnd);
+
+  useLayoutEffect(() => {
+    const nav = desktopNav.current;
+    if (!nav) return;
+    const link = nav.querySelector<HTMLElement>(`a[href="#${active}"]`);
+    if (!link) return;
+
+    function syncIndicator(menu: HTMLElement, item: HTMLElement) {
+      const center = item.offsetLeft + item.offsetWidth / 2;
+      menu.style.setProperty("--indicator-x", `${center}px`);
+    }
+    syncIndicator(nav, link);
+    const observer = new ResizeObserver(() => syncIndicator(nav, link));
+    observer.observe(nav);
+    observer.observe(link);
+    return () => observer.disconnect();
+  }, [active]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -169,7 +187,12 @@ function Header({
     >
       <div className="header-inner">
         <Wordmark />
-        <nav className="desktop-nav" aria-label="Main navigation">
+        <nav
+          className="desktop-nav"
+          aria-label="Main navigation"
+          ref={desktopNav}
+        >
+          <span className="desktop-nav-indicator" aria-hidden="true" />
           {navigation.map(([id, label]) => {
             const isActive = active === id;
             return (
@@ -179,17 +202,6 @@ function Header({
                 key={id}
               >
                 {label}
-                {isActive && (
-                  <motion.span
-                    className="desktop-nav-indicator"
-                    layoutId="desktop-nav-active"
-                    aria-hidden="true"
-                    transition={{
-                      duration: fastDuration,
-                      ease: motionTokens.easing.smooth,
-                    }}
-                  />
-                )}
               </a>
             );
           })}
@@ -211,7 +223,7 @@ function Header({
                   ease: motionTokens.easing.smooth,
                 }}
               >
-                Register now <Arrow direction="out" />
+                Register <Arrow direction="out" />
               </motion.a>
             )}
           </AnimatePresence>
@@ -267,7 +279,7 @@ function Header({
               href={registrationLink}
               onClick={() => setExpanded(false)}
             >
-              Register now <Arrow direction="out" />
+              Register <Arrow direction="out" />
             </a>
           </motion.nav>
         )}
@@ -284,14 +296,14 @@ function Heading({
   children,
 }: {
   id: string;
-  eyebrow: string;
+  eyebrow?: string;
   first: string;
   accent: string;
   children?: ReactNode;
 }) {
   return (
     <div className="section-heading">
-      <p className="eyebrow">{eyebrow}</p>
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h2 id={id}>
         {first}
         <br />
@@ -464,6 +476,11 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
             priority
           />
         </motion.div>
+        <div className="hero-weather hero-weather--sky" aria-hidden="true">
+          <span className="hero-clouds" />
+          <span className="hero-clouds hero-clouds--far" />
+          <span className="hero-lightning" />
+        </div>
         <motion.div
           className="hero-castle-wrap"
           aria-hidden="true"
@@ -480,6 +497,10 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
             priority
           />
         </motion.div>
+        <div className="hero-weather hero-weather--valley" aria-hidden="true">
+          <span className="hero-mist" />
+          <span className="hero-mist hero-mist--far" />
+        </div>
         <div className="hero-vignette-left" aria-hidden="true" />
         <div className="hero-vignette-bottom" aria-hidden="true" />
         <motion.div
@@ -535,7 +556,7 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
                   ease: motionTokens.easing.sharp,
                 }}
               >
-                Register now <Arrow direction="out" />
+                Register <Arrow direction="out" />
               </motion.a>
               <motion.a
                 className="button button--quiet"
@@ -693,7 +714,7 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
 
     const syncHallProgress = () => {
       rafId = 0;
-      if (window.innerWidth <= 760) {
+      if (matchMedia("(max-width: 760px), (max-height: 680px)").matches) {
         stageOpacity.set(1);
         chamberY.set(0);
         chamberScale.set(1);
@@ -749,7 +770,7 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
       hallY.set(22 * (1 - sIn) - 10 * rangeProgress(p, 0.74, 0.84));
 
       // Beat 3 (04 — 06): Second paragraph eases in cleanly on continued scroll
-      const p2In = rangeProgress(p, 0.61, 0.69);
+      const p2In = rangeProgress(p, 0.6, 0.66);
       para2Opacity.set(p2In * sOut);
       para2Y.set(16 * (1 - p2In));
 
@@ -799,10 +820,10 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
   return (
     <section
       ref={hallRef}
-      id="about"
       className="hall-section"
       aria-labelledby="about-title"
     >
+      <div id="about" className="hall-reading-anchor" />
       <motion.div className="hall-stage" style={{ opacity: stageOpacity }}>
         <div className="hall-backdrop" aria-hidden="true">
           <motion.div
@@ -996,14 +1017,12 @@ function TrackDialogContent({
   track,
   onSelect,
   close,
-  modalDuration,
   fastDuration,
 }: {
   selected: number;
   track: (typeof tracks)[number];
   onSelect: (index: number) => void;
   close: () => void;
-  modalDuration: number;
   fastDuration: number;
 }) {
   const [activeThemeIndex, setActiveThemeIndex] = useState(0);
@@ -1032,27 +1051,14 @@ function TrackDialogContent({
   return (
     <div className="track-dialog-shell">
       <div className="track-dialog-visual">
-        <motion.div
-          key={track.image}
-          className="track-dialog-media"
-          initial={{ opacity: 0.25, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{
-            duration: modalDuration,
-            ease: motionTokens.easing.smooth,
-          }}
-        >
-          <Image
-            src={`${figmaAsset}/${track.image}`}
-            width={1264}
-            height={848}
-            alt={track.title}
-          />
-        </motion.div>
+        <div className="track-dialog-media" aria-hidden="true">
+          <TrackBanner track={track} />
+        </div>
         <div className="track-dialog-visual-veil" aria-hidden="true" />
         <div className="track-dialog-visual-top">
           <span className="track-badge">
-            Discipline {String(selected + 1).padStart(2, "0")} / 06
+            Discipline {String(selected + 1).padStart(2, "0")} /{" "}
+            {String(tracks.length).padStart(2, "0")}
           </span>
         </div>
         <div className="track-dialog-visual-bottom">
@@ -1307,13 +1313,26 @@ function TrackDialog({
               track={track}
               onSelect={onSelect}
               close={close}
-              modalDuration={modalDuration}
               fastDuration={fastDuration}
             />
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function TrackBanner({ track }: { track: (typeof tracks)[number] }) {
+  return (
+    <span className="track-banner-art" aria-hidden="true">
+      <Image
+        src={`${atmosphereAsset}/mounted-pennant-${track.pennant}.webp`}
+        alt=""
+        width={286}
+        height={700}
+        sizes="(max-width: 360px) 42vw, 144px"
+      />
+    </span>
   );
 }
 
@@ -1335,13 +1354,8 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
         className="disciplines"
         aria-labelledby="tracks-title"
       >
-        <Heading
-          id="tracks-title"
-          eyebrow="02 / Explore the disciplines"
-          first="The Six Magical"
-          accent="Disciplines"
-        >
-          Every great innovation begins with a different kind of magic.
+        <Heading id="tracks-title" first="Seven Magical" accent="Disciplines">
+          Choose a banner to explore its challenges.
         </Heading>
 
         <div className="track-grid">
@@ -1350,35 +1364,24 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
               <motion.button
                 className="track-card"
                 type="button"
-                whileHover={{ y: -6 }}
+                whileHover={{ y: -4 }}
                 whileTap={{ scale: 0.985 }}
-                transition={{
-                  duration: fastDuration,
-                  ease: motionTokens.easing.sharp,
-                }}
+                transition={{ duration: fastDuration }}
                 aria-haspopup="dialog"
                 onClick={(event) => {
                   openButton.current = event.currentTarget;
                   setSelected(index);
                 }}
               >
-                <span className="discipline-art" aria-hidden="true">
-                  <Image
-                    src={`${figmaAsset}/${track.image}`}
-                    width={1264}
-                    height={848}
-                    alt=""
-                  />
-                </span>
-                <span className="discipline-body">
-                  <span className="eyebrow">
-                    Track {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="track-name">{track.title}</span>
-                  <span className="track-description">{track.description}</span>
-                  <span className="track-link">
-                    Explore discipline <Arrow direction="out" />
-                  </span>
+                <TrackBanner track={track} />
+                <span
+                  className={
+                    track.title.length > 18
+                      ? "track-name track-name--long"
+                      : "track-name"
+                  }
+                >
+                  {track.title}
                 </span>
               </motion.button>
             </div>
@@ -1386,8 +1389,7 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
         </div>
 
         <div className="chapter-horizon">
-          <span>02 / The Six Magical Disciplines</span>
-          <span>Six paths. One extraordinary world.</span>
+          <span>02 / Seven Magical Disciplines</span>
         </div>
       </section>
       <TrackDialog
@@ -1525,74 +1527,35 @@ function findCheckpointLength(
 
 function TimelineMilestone({
   step,
-  index,
-  isRevealed,
-  isActive,
-  lowEnd,
   itemRef,
 }: {
   step: Milestone;
-  index: number;
-  isRevealed: boolean;
-  isActive: boolean;
-  lowEnd: boolean;
   itemRef: (node: HTMLLIElement | null) => void;
 }) {
-  const localRef = useRef<HTMLLIElement | null>(null);
-  const revealedOnceRef = useRef(false);
-
-  useEffect(() => {
-    const el = localRef.current;
-    if (!el || !isRevealed || revealedOnceRef.current) return;
-    revealedOnceRef.current = true;
-    const tl = animateTimelineCheckpointReveal(el, lowEnd);
-    return () => {
-      tl?.pause();
-    };
-  }, [isRevealed, lowEnd]);
-
   return (
-    <li
-      ref={(node) => {
-        localRef.current = node;
-        itemRef(node);
-      }}
-      className={`timeline-item timeline-item--${step.side} ${isRevealed ? "timeline-item--revealed" : ""} ${isActive ? "timeline-item--active" : ""}`}
-    >
+    <li ref={itemRef} className={`timeline-item timeline-item--${step.side}`}>
       <div className="timeline-card">
         <p className="eyebrow">{step.label}</p>
         <h3>{step.title}</h3>
         <p className="eyebrow">{step.dateAndTime}</p>
         <p className="timeline-desc">{step.description}</p>
       </div>
-
       <div className="timeline-corridor" aria-hidden="true" />
-
       {step.artifact && (
-        <div className="timeline-artifact" aria-hidden="true">
-          <motion.div
-            style={{ width: "100%", height: "100%" }}
-            animate={isRevealed ? { y: [0, -6, 0] } : undefined}
-            transition={{
-              duration: 5.8 + index * 0.4,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          >
-            <Image
-              src={`${figmaAsset}/${step.artifact}`}
-              width={1024}
-              height={1024}
-              alt=""
-            />
-          </motion.div>
-        </div>
+        <Image
+          className="timeline-artifact"
+          src={`${atmosphereAsset}/${step.artifact.file}`}
+          width={step.artifact.width}
+          height={step.artifact.height}
+          alt=""
+          sizes="(max-width: 760px) 175px, 240px"
+        />
       )}
     </li>
   );
 }
 
-function Timeline({ lowEnd }: { lowEnd: boolean }) {
+function Timeline() {
   const journeyRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
@@ -1833,10 +1796,6 @@ function Timeline({ lowEnd }: { lowEnd: boolean }) {
             <TimelineMilestone
               key={step.label}
               step={step}
-              index={index}
-              isRevealed={index <= maxRevealedIndex}
-              isActive={index === activeIndex}
-              lowEnd={lowEnd}
               itemRef={(node) => {
                 itemRefs.current[index] = node;
               }}
@@ -1853,156 +1812,166 @@ function Timeline({ lowEnd }: { lowEnd: boolean }) {
   );
 }
 
-function Rewards({ lowEnd }: { lowEnd: boolean }) {
-  const [revealed, setRevealed] = useState<string | null>(null);
-  const { fastDuration, slowDuration: normalDuration } =
-    useAdaptedDurations(lowEnd);
+function Rewards() {
+  const releaseDelay = 860;
+  const [letter, setLetter] = useState<{
+    title: string;
+    phase: "straining" | "open";
+  } | null>(null);
+  const [lightning, setLightning] = useState(0);
+  const timer = useRef(0);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function toggleLetter(title: string) {
+    if (letter?.phase === "straining") return;
+    if (letter?.title === title) {
+      setLetter(null);
+      return;
+    }
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reveal = () => {
+      setLetter({ title, phase: "open" });
+      if (!reduced) setLightning((previous) => previous + 1);
+    };
+    if (reduced) {
+      reveal();
+      return;
+    }
+    setLetter({ title, phase: "straining" });
+    timer.current = window.setTimeout(reveal, releaseDelay);
+  }
 
   return (
-    <section id="prizes" className="rewards" aria-labelledby="prizes-title">
-      <Heading
-        id="prizes-title"
-        eyebrow="04 / The grand rewards"
-        first="The Chamber"
-        accent="of Rewards"
-      >
-        Three treasures. Three extraordinary achievements. One unforgettable
-        journey.
+    <section
+      id="prizes"
+      className="rewards"
+      aria-labelledby="prizes-title"
+      style={{ "--seal-release": `${releaseDelay}ms` } as CSSProperties}
+    >
+      <Heading id="prizes-title" first="The Chamber" accent="of Rewards">
+        Break a seal to read the announcement.
       </Heading>
-      <p className="rewards-curious">
-        Some treasures only reveal themselves to the curious.
-      </p>
-
+      {lightning > 0 && (
+        <div key={lightning} className="reward-lightning" aria-hidden="true" />
+      )}
       <div className="reward-grid">
         {rewards.map((reward, index) => {
-          const open = revealed === reward.title;
+          const phase =
+            letter?.title === reward.title ? letter.phase : "sealed";
+          const open = phase === "open";
           const detailsId = `reward-${index}`;
 
           return (
-            <div
+            <button
               key={reward.title}
-              className="reward-slot"
+              type="button"
+              className="reward-card"
+              data-phase={phase}
               style={{ "--reward-accent": reward.accent } as CSSProperties}
+              aria-label={`${open ? "Close" : "Open"} ${reward.title.toLowerCase()} letter`}
+              aria-expanded={open}
+              aria-busy={phase === "straining"}
+              aria-controls={detailsId}
+              aria-describedby={open ? detailsId : undefined}
+              onClick={() => toggleLetter(reward.title)}
             >
-              <motion.button
-                type="button"
-                className="reward-card"
-                aria-label={`${open ? "Hide" : "Reveal"} ${reward.title.toLowerCase()} prize`}
-                aria-expanded={open}
-                aria-controls={detailsId}
-                whileHover={{ y: -6 }}
-                whileTap={{ scale: 0.985 }}
-                transition={{
-                  duration: fastDuration,
-                  ease: motionTokens.easing.sharp,
-                }}
-                onClick={() => setRevealed(open ? null : reward.title)}
-              >
-                <motion.span
-                  className="reward-chest-stage"
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{
-                    duration: 5.2 + index * 0.6,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
+              <span className="reward-letter-stage">
+                <span className="reward-envelope-back" aria-hidden="true" />
+                <span className="reward-envelope-front" aria-hidden="true" />
+                <span className="reward-envelope-flap" aria-hidden="true">
+                  <span className="reward-seal">
+                    <Image
+                      src={`${figmaAsset}/if-logo.png`}
+                      width={88}
+                      height={88}
+                      alt=""
+                    />
+                  </span>
+                </span>
+                <span
+                  className="reward-parchment"
+                  id={detailsId}
+                  hidden={!open}
                 >
-                  <AnimatePresence mode="wait">
-                    {open && (
-                      <motion.span
-                        key="aura"
-                        className="reward-chest-aura"
-                        initial={{ opacity: 0, scale: 0.85 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.85 }}
-                        transition={{ duration: fastDuration }}
-                      >
-                        <Image
-                          src={`${figmaAsset}/${reward.auraImage}`}
-                          width={330}
-                          height={220}
-                          unoptimized
-                          alt=""
-                        />
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                  <AnimatePresence mode="wait">
-                    <motion.span
-                      key={open ? "open" : "closed"}
-                      className="reward-chest-img"
-                      initial={{ opacity: 0.4, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0.4, scale: 0.96 }}
-                      transition={{
-                        duration: normalDuration,
-                        ease: motionTokens.easing.smooth,
-                      }}
-                    >
-                      <Image
-                        src={`${figmaAsset}/${open ? reward.openImage : reward.closedImage}`}
-                        width={1024}
-                        height={1024}
-                        alt=""
-                      />
-                    </motion.span>
-                  </AnimatePresence>
-                  <span className="reward-chest-mist" aria-hidden="true" />
-                </motion.span>
-
-                <span className="reward-place">{reward.title}</span>
-                <span className="reward-divider" aria-hidden="true" />
-
-                <AnimatePresence mode="wait">
-                  {open ? (
-                    <motion.span
-                      key="prize"
-                      id={detailsId}
-                      className="reward-prize-wrap"
-                      initial={{ opacity: 0, y: motionTokens.distance.sm }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -motionTokens.distance.sm }}
-                      transition={{
-                        duration: fastDuration,
-                        ease: motionTokens.easing.smooth,
-                      }}
-                    >
-                      <span className="reward-amount">{reward.amount}</span>
-                      <span className="reward-note">
-                        {reward.note}
-                        <br />
-                        {reward.subnote}
-                      </span>
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="tap"
-                      id={detailsId}
-                      className="reward-tap-cue"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: fastDuration }}
-                    >
-                      Tap to reveal
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
-            </div>
+                  <span className="reward-announcement">
+                    Prizes to be announced soon.
+                  </span>
+                </span>
+              </span>
+              <span className="reward-place">{reward.title}</span>
+              <span className="reward-tap-cue">
+                {open ? "Close letter" : "Open letter"}
+              </span>
+            </button>
           );
         })}
       </div>
-
-      <p className="rewards-footer-note">
-        Three achievements. A place in the InnoFusion story.
-      </p>
-
-      <div className="chapter-horizon">
-        <span>04 / The Chamber of Rewards</span>
-        <span className="chapter-horizon-accent">The journey continues →</span>
-      </div>
     </section>
+  );
+}
+
+function ThemeMusic() {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function toggleMusic() {
+    const player = audio.current;
+    if (!player) return;
+    if (!player.paused) {
+      player.pause();
+      return;
+    }
+
+    try {
+      setFailed(false);
+      await player.play();
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setFailed(true);
+      }
+    }
+  }
+
+  return (
+    <div className="theme-music">
+      {/* biome-ignore lint/a11y/useMediaCaption: audio-only instrumental music */}
+      <audio
+        ref={audio}
+        src={`${atmosphereAsset}/hedwigs-theme.mp3`}
+        preload="none"
+        loop
+        onPlaying={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onError={() => {
+          setPlaying(false);
+          setFailed(true);
+        }}
+      />
+      {failed && (
+        <span className="theme-music-status" role="status">
+          Music unavailable
+        </span>
+      )}
+      <button
+        type="button"
+        className="theme-music-toggle"
+        aria-label={playing ? "Pause theme music" : "Play theme music"}
+        title={playing ? "Pause theme music" : "Play theme music"}
+        onClick={toggleMusic}
+      >
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 9v6h4l5 4V5L7 9H3Z" />
+          {playing ? (
+            <path d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" />
+          ) : (
+            <path d="m16 10 5 5m0-5-5 5" />
+          )}
+        </svg>
+      </button>
+    </div>
   );
 }
 
@@ -2404,7 +2373,7 @@ function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
 
 function GreatHallArchives() {
   return (
-    <footer id="team" className="archives-footer">
+    <footer className="archives-footer">
       <Image
         className="archives-nocturne"
         src={`${figmaAsset}/footer-nocturne.png`}
@@ -2469,19 +2438,25 @@ function GreatHallArchives() {
             </div>
           </div>
 
-          <div className="archives-col">
+          <div id="team" className="archives-col">
             <h3>THE KEEPERS OF KNOWLEDGE</h3>
             <div className="archives-keeper-list">
-              {keepers.map((keeper) => (
-                <a
-                  key={keeper.phone}
-                  className="archives-keeper"
-                  href={keeper.href}
-                >
-                  <span className="archives-keeper-name">{keeper.name}</span>
-                  <span className="archives-keeper-phone">{keeper.phone}</span>
-                </a>
-              ))}
+              {keepers.map(({ name, phone }) =>
+                phone ? (
+                  <a
+                    key={name}
+                    className="archives-keeper"
+                    href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                  >
+                    <span className="archives-keeper-name">{name}</span>
+                    <span className="archives-keeper-phone">{phone}</span>
+                  </a>
+                ) : (
+                  <span key={name} className="archives-keeper-name">
+                    {name}
+                  </span>
+                ),
+              )}
             </div>
           </div>
 
@@ -2538,7 +2513,7 @@ function GreatHallArchives() {
 
         <div className="archives-bottom">
           <p>© 2026 InnoFusion 4.0. All Rights Reserved.</p>
-          <p className="archives-magic">The magic never ends.</p>
+          <a href={`${atmosphereAsset}/CREDITS.txt`}>Media credits</a>
           <a className="back-to-top" href="#home">
             Back to top ↑
           </a>
@@ -2579,9 +2554,15 @@ export function Landing() {
         });
       }
       const navSectionPairs: Array<[string, string]> = [
-        ...navigation.map(([id]): [string, string] => [id, id]),
+        ["home", "home"],
+        ["about", "about"],
+        ["tracks", "tracks"],
+        ["timeline", "timeline"],
+        ["prizes", "prizes"],
         ["grounds", "prizes"],
         ["faq", "prizes"],
+        ["sponsors", "sponsors"],
+        ["team", "team"],
       ];
       const threshold = vh * 0.45;
       let nextActive = "home";
@@ -2589,11 +2570,7 @@ export function Landing() {
         const el = sections.find((item) => item.id === sectionId);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
-        const triggerTop =
-          sectionId === "about" ? Math.max(0, rect.top) : rect.top;
-        if (sectionId === "about") {
-          if (rect.top <= 16) nextActive = navId;
-        } else if (triggerTop <= threshold) {
+        if (rect.top <= threshold) {
           nextActive = navId;
         }
       }
@@ -2619,22 +2596,24 @@ export function Landing() {
       gsap.registerPlugin(ScrollTrigger);
       ScrollTrigger.config({ ignoreMobileResize: true });
       const mm = gsap.matchMedia();
-      mm.add("(pointer: fine)", () => {
-        const lenis = new Lenis({
-          lerp: 0.052,
-          smoothWheel: true,
-          wheelMultiplier: 0.56,
-          syncTouch: false,
-          anchors: true,
-        });
-        const tick = (seconds: number) => lenis.raf(seconds * 1000);
-        lenis.on("scroll", ScrollTrigger.update);
-        gsap.ticker.add(tick);
-        return () => {
-          gsap.ticker.remove(tick);
-          lenis.destroy();
-        };
-      });
+      mm.add(
+        "(pointer: fine) and (prefers-reduced-motion: no-preference)",
+        () => {
+          const lenis = new Lenis({
+            lerp: 0.052,
+            smoothWheel: true,
+            wheelMultiplier: 0.56,
+            syncTouch: false,
+          });
+          const tick = (seconds: number) => lenis.raf(seconds * 1000);
+          lenis.on("scroll", ScrollTrigger.update);
+          gsap.ticker.add(tick);
+          return () => {
+            gsap.ticker.remove(tick);
+            lenis.destroy();
+          };
+        },
+      );
       ScrollTrigger.refresh();
       return () => {
         mm.revert();
@@ -2646,6 +2625,8 @@ export function Landing() {
   return (
     <MotionConfig reducedMotion="never">
       <div ref={root} className="landing">
+        <div className="site-castle" aria-hidden="true" />
+        <WandCursor landing={root} />
         <motion.div
           className="chronicle-progress"
           aria-hidden="true"
@@ -2664,13 +2645,14 @@ export function Landing() {
           <Hero lowEnd={lowEnd} />
           <GreatHall lowEnd={lowEnd} />
           <Tracks lowEnd={lowEnd} />
-          <Timeline lowEnd={lowEnd} />
-          <Rewards lowEnd={lowEnd} />
+          <Timeline />
+          <Rewards />
           <Grounds lowEnd={lowEnd} />
           <KnowledgeChamber lowEnd={lowEnd} />
           <SponsorsAndRegistration lowEnd={lowEnd} />
         </main>
         <GreatHallArchives />
+        <ThemeMusic />
       </div>
     </MotionConfig>
   );
