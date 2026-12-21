@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const formats = {
+export const submissionFormats = {
   "application/pdf": ".pdf",
   "application/vnd.ms-powerpoint": ".ppt",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation":
@@ -23,7 +23,9 @@ export const uploadInput = z
         (value) => !/[/\\\p{Cc}]/u.test(value),
         "Expected a file name without path separators or control characters.",
       ),
-    mimeType: z.enum(Object.keys(formats) as (keyof typeof formats)[]),
+    mimeType: z.enum(
+      Object.keys(submissionFormats) as (keyof typeof submissionFormats)[],
+    ),
     sizeBytes: z.int().min(1).max(10485760),
     checksumSha256: z
       .string()
@@ -32,8 +34,8 @@ export const uploadInput = z
   })
   .refine(
     (value) =>
-      value.filename.length > formats[value.mimeType].length &&
-      value.filename.toLowerCase().endsWith(formats[value.mimeType]),
+      value.filename.length > submissionFormats[value.mimeType].length &&
+      value.filename.toLowerCase().endsWith(submissionFormats[value.mimeType]),
     { path: ["filename"], message: "File extension must match the MIME type." },
   );
 
