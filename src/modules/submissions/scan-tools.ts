@@ -53,7 +53,9 @@ export function scanForMalware(
       const reply = response.slice(0, end);
       socket.destroy();
       if (reply === "stream: OK") resolve();
-      else if (
+      else if (/^stream: Heuristics\.Encrypted\b.+ FOUND$/.test(reply)) {
+        reject(new InvalidArtifact("UNSCANNABLE_CONTENT"));
+      } else if (
         /^stream: (?!Heuristics\.Limits\.Exceeded\b).+ FOUND$/.test(reply)
       ) {
         reject(new InvalidArtifact("MALWARE_DETECTED"));
@@ -107,6 +109,8 @@ export async function inspectPdf(bytes: Buffer, signal: AbortSignal) {
       }
       throw new Error("PDF metadata tool unavailable.");
     });
+    if (/^Encrypted:\s+yes\b/m.test(stdout))
+      throw new InvalidArtifact("UNSCANNABLE_CONTENT");
     const pageCount = Number(/^Pages:\s+(\d+)$/m.exec(stdout)?.[1]);
     const result = pdfMetadata.safeParse({
       pageCount,

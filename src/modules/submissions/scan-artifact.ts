@@ -13,6 +13,7 @@ export const rejectionReason = z.enum([
   "CHECKSUM_MISMATCH",
   "OBJECT_CHANGED",
   "MALWARE_DETECTED",
+  "UNSCANNABLE_CONTENT",
   "INVALID_PDF",
 ]);
 
@@ -81,6 +82,12 @@ function isPresentationZip(bytes: Buffer) {
         bytes.readUInt32LE(local) !== 0x04034b50
       )
         return false;
+      if (
+        (bytes.readUInt16LE(position + 8) & 1) !== 0 ||
+        (bytes.readUInt16LE(local + 6) & 1) !== 0
+      ) {
+        throw new InvalidArtifact("UNSCANNABLE_CONTENT");
+      }
       const name = bytes.subarray(position + 46, nameEnd);
       const localNameEnd = local + 30 + bytes.readUInt16LE(local + 26);
       if (
@@ -110,7 +117,7 @@ export function validateArtifact(
   const extension =
     submissionFormats[artifact.mimeType as keyof typeof submissionFormats];
   if (
-    !extension ||
+    typeof extension !== "string" ||
     !artifact.originalFilename.toLowerCase().endsWith(extension)
   ) {
     throw new InvalidArtifact("FORMAT_MISMATCH");

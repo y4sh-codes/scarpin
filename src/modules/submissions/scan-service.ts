@@ -28,6 +28,7 @@ async function findArtifact(tx: Transaction, job: Job, lock: boolean) {
   const query = tx
     .select({
       objectKey: submissionFiles.objectKey,
+      teamId: submissions.teamId,
       objectEtag: submissionFiles.objectEtag,
       originalFilename: submissionFiles.originalFilename,
       mimeType: submissionFiles.mimeType,
@@ -62,7 +63,7 @@ async function findArtifact(tx: Transaction, job: Job, lock: boolean) {
     : await query;
   if (!file?.objectEtag)
     throw new Error("Scan job does not identify a committed upload.");
-  if (!file.objectKey.startsWith("submissions/"))
+  if (!file.objectKey.startsWith(`submissions/${file.teamId}/`))
     throw new Error("Invalid stored object namespace.");
   return { ...file, objectEtag: file.objectEtag };
 }
