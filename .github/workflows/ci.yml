@@ -108,10 +108,40 @@ jobs:
       - uses: extractions/setup-just@v4
       - run: just setup
       - run: just db-migrate
-      - run: docker compose up -d --wait minio
+      - run: docker compose up -d --wait minio localstack
       - run: docker compose run --rm --no-deps minio-init
       - run: bun test src/modules/submissions
         env:
           SCARPIN_SUBMISSIONS_TEST_DB: "1"
           SCARPIN_SUBMISSIONS_TEST_STORAGE: "1"
           BETTER_AUTH_TELEMETRY: "false"
+      - name: Install scanner tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clamav-daemon poppler-utils
+      - name: Verify scanner with PostgreSQL, MinIO and LocalStack
+        env:
+          SCARPIN_SCANNER_TEST_SERVICES: "1"
+          SCARPIN_SCANNER_TEST_SIGNATURE: "1"
+        run: |
+          scanner_dir=$(mktemp -d)
+          signature=$(printf '%s' 'InnoFusion scanner integration marker' | od -An -tx1 | tr -d ' \n')
+          printf 'InnoFusion.Test.Marker:0:*:%s\n' "$signature" > "$scanner_dir/test.ndb"
+          cat > "$scanner_dir/clamd.conf" <<EOF
+          DatabaseDirectory $scanner_dir
+          LocalSocket $scanner_dir/clamd.sock
+          Foreground yes
+          StreamMaxLength 10M
+          AlertExceedsMax yes
+          AlertEncrypted yes
+          EOF
+          clamd --config-file="$scanner_dir/clamd.conf" > "$scanner_dir/clamd.log" 2>&1 &
+          scanner_pid=$!
+          trap 'kill "$scanner_pid" 2>/dev/null || true; wait "$scanner_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if test -S "$scanner_dir/clamd.sock"; then break; fi
+            if ! kill -0 "$scanner_pid"; then cat "$scanner_dir/clamd.log"; exit 1; fi
+            sleep 1
+          done
+          test -S "$scanner_dir/clamd.sock" || { cat "$scanner_dir/clamd.log"; exit 1; }
+          CLAMD_SOCKET_PATH="$scanner_dir/clamd.sock" bun test src/modules/submissions/scanner.e2e.test.ts
