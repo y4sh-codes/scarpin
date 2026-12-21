@@ -7,12 +7,12 @@ import { createFlight } from "./eagle-flight";
 
 export function Arrival() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const trail = useRef<HTMLCanvasElement>(null);
   const perch = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const number = useRef<HTMLOutputElement>(null);
   const [visible, setVisible] = useState(true);
   const [leaving, setLeaving] = useState(false);
+  const [showPerchedFallback, setShowPerchedFallback] = useState(false);
   const announced = useRef(false);
 
   // Let the hero intro start as the overlay begins to fade instead of
@@ -25,7 +25,7 @@ export function Arrival() {
   }, [leaving, visible]);
 
   useEffect(() => {
-    if (!visible || !canvas.current || !trail.current || !perch.current) return;
+    if (!visible || !canvas.current || !perch.current) return;
     if (location.hash) {
       setVisible(false);
       return;
@@ -52,7 +52,7 @@ export function Arrival() {
       if (disposed || landing) return;
       landing = animate(clock, {
         progress: 100,
-        duration: reduced ? 0 : 1100,
+        duration: reduced ? 0 : 950,
         ease: "outQuad",
         onUpdate: update,
         onComplete: () => {
@@ -65,14 +65,14 @@ export function Arrival() {
     const flight = animate(clock, {
       autoplay: false,
       progress: 85,
-      duration: reduced ? 250 : 3900,
+      duration: reduced ? 250 : 3350,
       ease: "linear",
       onUpdate: update,
       onComplete: finish,
     });
-    // Start after both the model and font are ready; a failed asset cannot trap the page.
+    // Start after the model and font are ready; a failed asset cannot trap the page.
     const assetTimeout = window.setTimeout(() => flight.play(), 2500);
-    createFlight(canvas.current, trail.current, perch.current)
+    createFlight(canvas.current, perch.current)
       .then((result) => {
         if (disposed) {
           result.dispose();
@@ -83,8 +83,8 @@ export function Arrival() {
         update();
         flight.play();
       })
-      .catch((error: unknown) => {
-        console.warn("Eagle intro unavailable", error);
+      .catch(() => {
+        if (!disposed) setShowPerchedFallback(true);
         clearTimeout(assetTimeout);
         flight.play();
       });
@@ -113,12 +113,6 @@ export function Arrival() {
       }}
     >
       <canvas
-        className="arrival-trail"
-        ref={trail}
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-      <canvas
         className="arrival-eagle"
         ref={canvas}
         tabIndex={-1}
@@ -126,12 +120,21 @@ export function Arrival() {
       />
       <div className="arrival-content">
         <div className="arrival-word" role="img" aria-label="Loading">
-          <span aria-hidden="true">Lo</span>
-          <span className="arrival-perch" ref={perch} aria-hidden="true">
+          <span className="arrival-glyph" aria-hidden="true">
+            Lo
+          </span>
+          <span
+            className="arrival-glyph arrival-perch"
+            ref={perch}
+            aria-hidden="true"
+          >
             a
             <i className="arrival-baseline" />
+            {showPerchedFallback && <i className="arrival-eagle-fallback" />}
           </span>
-          <span aria-hidden="true">ding</span>
+          <span className="arrival-glyph" aria-hidden="true">
+            ding
+          </span>
         </div>
         <div
           className="arrival-progress"

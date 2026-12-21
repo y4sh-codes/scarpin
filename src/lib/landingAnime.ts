@@ -103,9 +103,9 @@ export function initLandingAnime(
       startHeroIntro();
     }
 
-    // Global chapter headings & horizon dividers (excluding #about which is scroll-choreographed)
+    // The hall has its own choreography, while timeline text stays static.
     for (const heading of root.querySelectorAll(".section-heading")) {
-      if (heading.closest("#about")) continue;
+      if (heading.closest(".hall-section, .timeline-section")) continue;
       const eyebrow = heading.querySelector(".eyebrow");
       const title = heading.querySelector("h2");
       const intro = heading.querySelector(".section-intro");
@@ -155,7 +155,7 @@ export function initLandingAnime(
     }
 
     for (const horizon of root.querySelectorAll(".chapter-horizon")) {
-      if (horizon.closest("#about")) continue;
+      if (horizon.closest(".hall-section, .timeline-section")) continue;
       const triggerEl = horizon.closest(".grounds-stage") ?? horizon;
       observeOnce(
         triggerEl,
@@ -171,102 +171,42 @@ export function initLandingAnime(
       );
     }
 
-    // Chapter 02: The Six Magical Disciplines staggered card wave + inner copy layers
-    const trackGrid = root.querySelector("#tracks .track-grid");
-    if (trackGrid) {
-      const slots = trackGrid.querySelectorAll(".track-slot");
-      const cardMeta = trackGrid.querySelectorAll(
-        ".discipline-body .eyebrow, .discipline-body .track-name, .discipline-body .track-link",
-      );
+    for (const { grid, item, distance, scale, duration, delay } of [
+      {
+        grid: ".track-grid",
+        item: ".track-slot",
+        distance: 54,
+        scale: 0.91,
+        duration: 900,
+        delay: 110,
+      },
+      {
+        grid: ".reward-grid",
+        item: ".reward-card",
+        distance: 56,
+        scale: 0.88,
+        duration: 940,
+        delay: 145,
+      },
+    ]) {
+      const container = root.querySelector(grid);
+      const items = container?.querySelectorAll(item);
+      if (!items?.length) continue;
+
       observeOnce(
-        trackGrid,
+        container,
+        () => utils.set(items, { opacity: 0, translateY: distance, scale }),
         () => {
-          utils.set(slots, { opacity: 0, translateY: 54, scale: 0.91 });
-          if (cardMeta.length > 0) {
-            utils.set(cardMeta, { opacity: 0, translateY: 12 });
-          }
-        },
-        () => {
-          const tl = createTimeline();
-          tl.add(slots, {
+          createTimeline().add(items, {
             opacity: [0, 1],
-            translateY: [54, 0],
-            scale: [0.91, 1],
+            translateY: [distance, 0],
+            scale: [scale, 1],
             ease: popSpring,
-            duration: dur(900),
-            delay: stagger(110),
+            duration: dur(duration),
+            delay: stagger(delay),
           });
-          if (cardMeta.length > 0) {
-            tl.add(
-              cardMeta,
-              {
-                opacity: [0, 1],
-                translateY: [12, 0],
-                ease,
-                duration: dur(580),
-                delay: stagger(32),
-              },
-              "-=740",
-            );
-          }
         },
         0.08,
-      );
-    }
-
-    // Chapter 04: The Chamber of Rewards slow chest podium cascade + whispering footnotes
-    const rewardsSection = root.querySelector("#prizes");
-    const rewardGrid = root.querySelector("#prizes .reward-grid");
-    if (rewardsSection && rewardGrid) {
-      const curious = rewardsSection.querySelector(".rewards-curious");
-      const slots = rewardGrid.querySelectorAll(".reward-slot");
-      const footerNote = rewardsSection.querySelector(".rewards-footer-note");
-
-      if (curious) {
-        observeOnce(
-          curious,
-          () => utils.set(curious, { opacity: 0, translateY: 16 }),
-          () => {
-            createTimeline({ defaults: { ease, duration: dur(680) } }).add(
-              curious,
-              { opacity: [0, 1], translateY: [16, 0] },
-            );
-          },
-        );
-      }
-
-      observeOnce(
-        rewardGrid,
-        () => {
-          utils.set(slots, { opacity: 0, translateY: 56, scale: 0.88 });
-          if (footerNote) {
-            utils.set(footerNote, { opacity: 0, translateY: 16 });
-          }
-        },
-        () => {
-          const tl = createTimeline();
-          tl.add(slots, {
-            opacity: [0, 1],
-            translateY: [56, 0],
-            scale: [0.88, 1],
-            ease: popSpring,
-            duration: dur(940),
-            delay: stagger(145),
-          });
-          if (footerNote) {
-            tl.add(
-              footerNote,
-              {
-                opacity: [0, 1],
-                translateY: [16, 0],
-                ease,
-                duration: dur(720),
-              },
-              "-=420",
-            );
-          }
-        },
-        0.1,
       );
     }
 
@@ -449,65 +389,4 @@ export function initLandingAnime(
   });
 
   return () => scope.revert();
-}
-
-export function animateTimelineCheckpointReveal(
-  milestoneEl: HTMLElement,
-  lowEnd: boolean,
-) {
-  const ease = cubicBezier(0.22, 1, 0.36, 1);
-  const dur = (ms: number) => (lowEnd ? Math.min(ms, 300) : ms);
-  const textLines = milestoneEl.querySelectorAll(
-    ".timeline-card .eyebrow, .timeline-card h3, .timeline-card .timeline-desc",
-  );
-  const card = milestoneEl.querySelector(".timeline-card");
-  const artifact = milestoneEl.querySelector(".timeline-artifact");
-
-  if (prefersReducedMotion()) {
-    if (card) utils.set(card, { opacity: 1, translateY: 0, scale: 1 });
-    if (textLines.length > 0) {
-      utils.set(textLines, { opacity: 1, translateY: 0 });
-    }
-    if (artifact) {
-      utils.set(artifact, { opacity: 1, scale: 1, rotate: 0, translateY: 0 });
-    }
-    return createTimeline();
-  }
-
-  const tl = createTimeline({ defaults: { ease } });
-  if (card) {
-    tl.add(card, {
-      opacity: [0.14, 1],
-      translateY: [30, 0],
-      scale: [0.95, 1],
-      duration: dur(820),
-    });
-  }
-  if (textLines.length > 0) {
-    tl.add(
-      textLines,
-      {
-        opacity: [0.3, 1],
-        translateY: [18, 0],
-        duration: dur(680),
-        delay: stagger(80),
-      },
-      "-=700",
-    );
-  }
-  if (artifact) {
-    tl.add(
-      artifact,
-      {
-        opacity: [0.1, 1],
-        scale: [0.84, 1],
-        rotate: [-4, 0],
-        translateY: [28, 0],
-        duration: dur(880),
-      },
-      "-=660",
-    );
-  }
-
-  return tl;
 }

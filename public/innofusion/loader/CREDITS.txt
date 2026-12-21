@@ -1,5 +1,9 @@
-"Bald Eagle" by vinish.dev
-Source: https://vinish.dev/free-3d-models/birds
-License: Creative Commons Attribution 4.0
+Bald Eagle — vinish.dev, CC BY 4.0
+https://vinish.dev/free-3d-models/birds
 https://creativecommons.org/licenses/by/4.0/
-Model unmodified. Flight choreography, lighting and particle trail added for InnoFusion.
+The site applies purple lighting and animates the rig along multiple flight paths.
+
+Bald Eagle on the Ground — Eric Kilby, CC BY-SA 2.0
+https://commons.wikimedia.org/wiki/File:Bald_Eagle_on_the_Ground_(13883187974).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+The resized, tinted, background-removed eagle-perched.webp adaptation is distributed under CC BY-SA 2.0.

@@ -1,0 +1,32 @@
+Mounted pointed pennants — project-supplied reference image
+The rod, fabric folds, and gold edging were preserved in a transparent artwork with the crest and lettering removed. The center fabric was recolored for each domain.
+
+Antique envelope — project-supplied reference image
+Cropped for the letter animation and finished with an InnoFusion seal.
+
+Wand cursor — project-supplied reference image
+The site masks the reference to the wand and adds an animated purple smoke plume.
+
+Timeline watch, hourglass, and goblet — existing InnoFusion artwork
+The original illustrations were isolated from their backgrounds and exported with transparency.
+
+Lightning NOAA — C. Clark / NOAA National Severe Storms Laboratory, public domain
+https://commons.wikimedia.org/wiki/File:Lightning_NOAA.jpg
+Cropped and toned.
+
+Clouds and lightning near North Entrance — Emily Hassell / National Park Service, public domain
+https://commons.wikimedia.org/wiki/File:Clouds_and_lightning_near_North_Entrance_(50331398567).jpg
+Cropped and toned.
+
+Smoke on black — Reekado, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Smoke_on_black.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+The resized, toned smoke.webp adaptation and the cropped, tinted wand-smoke.webp sprite are distributed under CC BY-SA 4.0.
+
+Hedwig's Theme — composed by John Williams, recreated by Kenez Nonwar
+https://www.youtube.com/watch?v=eHn8eF0nwD0
+The recording was provided by the artist for use in other work and re-encoded for background playback.
+https://drive.google.com/file/d/1sEOhJRV6CLJYx4v2CUTBayEmXd0ULjcv/view
+
+Eagle photographs and licenses
+../loader/CREDITS.txt

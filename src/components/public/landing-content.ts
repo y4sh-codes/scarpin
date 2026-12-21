@@ -10,14 +10,13 @@ export const navigation = [
 
 export const tracks = [
   {
-    title: "AI & ML",
+    title: "AIML",
     subtitle: "Predictive Systems & Neural Enchantments",
-    image: "track-1-aiml.png",
+    pennant: "scarlet",
     description:
       "Develop AI/ML solutions for automation, insights, and smarter decision-making processes.",
     brief:
       "Design models, agents, and intelligent workflows that turn raw multimodal data into reliable real-world decisions across campuses, industry, or everyday life.",
-    themes: ["Machine learning", "Intelligent automation", "Data insights"],
     sparks: [
       {
         theme: "Machine learning",
@@ -46,14 +45,38 @@ export const tracks = [
     stack: ["Python / PyTorch", "Edge inference", "Multimodal APIs"],
   },
   {
-    title: "Blockchain & Web3",
+    title: "Cybersecurity",
+    subtitle: "Secure Systems & Digital Trust",
+    pennant: "navy",
+    description:
+      "Build defensive tools that protect people, applications, and data.",
+    brief:
+      "Help teams detect suspicious activity, reduce exposure, or verify that access policies are enforced.",
+    sparks: [
+      {
+        theme: "Access reviews",
+        prompt:
+          "Help a small organization compare actual access against its stated policies and prioritize stale permissions.",
+        deliverable: "Access review dashboard and remediation report",
+      },
+      {
+        theme: "Defensive monitoring",
+        prompt:
+          "Turn noisy security telemetry into alerts that give responders enough context to act.",
+        deliverable: "Alert dashboard with a synthetic event stream",
+      },
+    ],
+    pillars: ["Risk reduction", "Clarity for operators", "Privacy by design"],
+    stack: ["OpenTelemetry", "OWASP ASVS", "Policy as code"],
+  },
+  {
+    title: "Blockchain",
     subtitle: "Decentralized Trust & Ledger Protocols",
-    image: "track-2-blockchain.png",
+    pennant: "emerald",
     description:
       "Create decentralized applications promoting security, transparency, and user empowerment.",
     brief:
       "Engineer verifiable smart contracts and tamper-evident protocols where users retain full custody of their identity, credentials, and digital assets.",
-    themes: ["Decentralized apps", "Digital identity", "Transparent systems"],
     sparks: [
       {
         theme: "Decentralized apps",
@@ -79,129 +102,100 @@ export const tracks = [
       "Frictionless wallet UX",
       "Verifiable transparency",
     ],
-    stack: ["Solidity / Rust", "Zero-knowledge proofs", "Testnet RPC"],
+    stack: ["Solidity / Rust", "Foundry", "Testnet RPC"],
   },
   {
-    title: "Web & App Dev",
-    subtitle: "Accessible Platforms & Craft Interfaces",
-    image: "track-3-webapp.png",
+    title: "Robotics & IoT",
+    subtitle: "Connected Devices & Intelligent Machines",
+    pennant: "teal",
     description:
-      "Build user-friendly platforms for streamlined interactions and digital solutions.",
+      "Build robots and connected devices that can sense and respond to their surroundings.",
     brief:
-      "Ship fast, resilient web and mobile products that solve everyday coordination, productivity, or community challenges with thoughtful UX engineering.",
-    themes: ["Web applications", "Mobile experiences", "Accessible design"],
+      "Prototype a physical system with actionable telemetry and safe behavior when a sensor or network link fails.",
     sparks: [
       {
-        theme: "Web applications",
+        theme: "Connected sensing",
         prompt:
-          "Craft collaborative, low-latency web workspaces with real-time state sync and crisp responsive layout.",
-        deliverable: "Deployed full-stack app + live URL",
+          "Collect and visualize environmental signals from a network of low-power devices.",
+        deliverable: "Sensor fleet prototype and live dashboard",
       },
       {
-        theme: "Mobile experiences",
+        theme: "Robotics",
         prompt:
-          "Design offline-ready mobile utilities that leverage device sensors, camera workflows, or instant notifications.",
-        deliverable: "Interactive mobile build + field scenario",
-      },
-      {
-        theme: "Accessible design",
-        prompt:
-          "Prioritize keyboard navigation, assistive tech clarity, and inclusive interfaces so nobody is left behind.",
-        deliverable: "WCAG-conscious flows + performance metrics",
+          "Build a robot that completes a well-defined physical task and demonstrates how it handles interruptions.",
+        deliverable: "Working robot with a repeatable task demo",
       },
     ],
     pillars: [
-      "UX clarity & polish",
-      "System reliability",
-      "Accessibility & speed",
+      "Hardware reliability",
+      "Useful automation",
+      "Quality of the live demo",
     ],
-    stack: ["Next.js / React Native", "Realtime sync", "Edge APIs"],
+    stack: ["ESP32", "MQTT", "ROS 2"],
   },
   {
-    title: "AR & VR",
-    subtitle: "Spatial Worlds & Immersive Training",
-    image: "track-4-arvr.png",
+    title: "Product and SaaS Innovation",
+    subtitle: "Software Products & Services",
+    pennant: "violet",
     description:
-      "Develop immersive experiences enhancing education, training, and entertainment applications.",
+      "Turn a well-defined user problem into a usable product or SaaS prototype.",
     brief:
-      "Blend physical spaces with interactive 3D overlays and virtual environments for hands-on learning, simulation, storytelling, and spatial design.",
-    themes: [
-      "Augmented reality",
-      "Virtual reality",
-      "Interactive environments",
-    ],
+      "Validate a workflow, then build a product that helps users complete it with less effort and makes the outcome measurable.",
     sparks: [
       {
-        theme: "Augmented reality",
+        theme: "Workflow design",
         prompt:
-          "Overlay contextual 3D guidance onto real-world hardware, classrooms, or campus spaces via browser or mobile.",
-        deliverable: "WebXR / ARKit scene + live spatial tracking",
+          "Redesign a recurring task for a specific group of users and validate the improvement with a usability study.",
+        deliverable: "Interactive product and a measured user journey",
       },
       {
-        theme: "Virtual reality",
+        theme: "SaaS foundations",
         prompt:
-          "Build safe, repeatable virtual labs for medical, engineering, or emergency-response training scenarios.",
-        deliverable: "Playable 3D simulation + physics interactions",
-      },
-      {
-        theme: "Interactive environments",
-        prompt:
-          "Create multi-user shared 3D worlds with intuitive gesture or controller mechanics and high frame pacing.",
-        deliverable: "Smooth 60fps scene + spatial interaction loop",
+          "Prototype onboarding, roles, and a shared workspace for a service used by small teams.",
+        deliverable: "Working multi-user SaaS prototype",
       },
     ],
     pillars: [
-      "Spatial immersion & comfort",
-      "Frame-rate optimization",
-      "Intuitive 3D controls",
+      "Evidence of user need",
+      "Usability",
+      "Product and delivery quality",
     ],
-    stack: ["WebXR / Three.js", "Unity / Unreal", "Spatial shaders"],
+    stack: ["Next.js", "PostgreSQL", "Figma"],
   },
   {
-    title: "Med Tech",
-    subtitle: "Clinical Intelligence & Care Access",
-    image: "track-5-medtech.png",
+    title: "Cloud, DevOps & DevEx",
+    subtitle: "Cloud Delivery & Developer Experience",
+    pennant: "gold",
     description:
-      "Design technology improving healthcare delivery, diagnosis, and patient management.",
+      "Make software easier to build, release, and operate in the cloud.",
     brief:
-      "Combine software and hardware sensors to make screening faster, bridge urban-rural care gaps, and empower patients with clear health guidance.",
-    themes: ["Healthcare access", "Clinical tools", "Patient experience"],
+      "Create deployable infrastructure, improve delivery workflows, or remove friction from the day-to-day work of developers.",
     sparks: [
       {
-        theme: "Healthcare access",
+        theme: "Reliable releases",
         prompt:
-          "Build low-bandwidth triage or multilingual consultation bridges tailored for remote clinics and community health workers.",
-        deliverable: "Offline-resilient triage flow + referral summary",
+          "Build a repeatable release workflow with observable rollouts and an automated rollback path.",
+        deliverable: "CI/CD demo and a recovery drill",
       },
       {
-        theme: "Clinical tools",
+        theme: "Developer experience",
         prompt:
-          "Assist clinicians with structured vitals capture, imaging pre-screening, or longitudinal trend visualization.",
-        deliverable: "Diagnostic assistant + sensor/data integration",
-      },
-      {
-        theme: "Patient experience",
-        prompt:
-          "Simplify medication adherence, recovery tracking, and caregiver alerts with empathetic, jargon-free UX.",
-        deliverable: "Patient companion app + alert workflow",
+          "Reduce the time it takes a new contributor to run and test a service locally.",
+        deliverable:
+          "Self-service workflow with before-and-after setup timings",
       },
     ],
-    pillars: [
-      "Clinical relevance",
-      "Data privacy & dignity",
-      "Practical deployability",
-    ],
-    stack: ["Biometric sensors", "FHIR-friendly JSON", "Assistive UI"],
+    pillars: ["Reliability", "Repeatability", "Developer experience"],
+    stack: ["Containers", "OpenTofu", "GitHub Actions"],
   },
   {
     title: "Open Innovation",
     subtitle: "Cross-Disciplinary Software & Hardware",
-    image: "track-6-open.png",
+    pennant: "copper",
     description:
       "Create collaborative solutions addressing diverse challenges across various industries.",
     brief:
       "Unite embedded hardware, robotics, sustainability tools, and software ingenuity to tackle unconventional problems beyond rigid category boundaries.",
-    themes: ["Interdisciplinary ideas", "Social impact", "Creative technology"],
     sparks: [
       {
         theme: "Interdisciplinary ideas",
@@ -240,7 +234,11 @@ export const milestones = [
     description:
       "Sign up for InnoFusion 4.0 and reserve your place before the portal closes.",
     side: "left",
-    artifact: "timeline-watch.png",
+    artifact: {
+      file: "timeline-watch-cutout.webp",
+      width: 321,
+      height: 247,
+    },
   },
   {
     number: "02",
@@ -248,7 +246,7 @@ export const milestones = [
     title: "Team Setup & Track Choice",
     dateAndTime: "Official Date · Time To Be Announced",
     description:
-      "Form your team of up to four builders and pick one of the six magical disciplines.",
+      "Form your team of up to four builders and pick one of the seven domains.",
     side: "right",
     artifact: null,
   },
@@ -260,7 +258,11 @@ export const milestones = [
     description:
       "Collaborate across software and hardware to build working prototypes at UEM Kolkata.",
     side: "left",
-    artifact: "timeline-hourglass.png",
+    artifact: {
+      file: "timeline-hourglass-cutout.webp",
+      width: 129,
+      height: 230,
+    },
   },
   {
     number: "04",
@@ -278,41 +280,27 @@ export const milestones = [
     title: "Results & Rewards",
     dateAndTime: "Official Date · Closing Ceremony",
     description:
-      "Celebrate the winning innovations and unlock the treasures in the Chamber of Rewards.",
+      "Celebrate the winning innovations and open the sealed letters in the Chamber of Rewards.",
     side: "left",
-    artifact: "timeline-goblet.png",
+    artifact: {
+      file: "timeline-goblet-cutout.webp",
+      width: 202,
+      height: 290,
+    },
   },
 ] as const;
 
 export const rewards = [
   {
     title: "First Place",
-    amount: "₹25,000",
-    note: "Additional rewards & sponsor benefits",
-    subnote: "To be announced.",
-    closedImage: "chest-1-closed.png",
-    openImage: "chest-1-open.png",
-    auraImage: "chest-aura-1.svg",
     accent: "#c2a16e",
   },
   {
     title: "Second Place",
-    amount: "₹15,000",
-    note: "Additional rewards & sponsor benefits",
-    subnote: "To be announced.",
-    closedImage: "chest-2-closed.png",
-    openImage: "chest-2-open.png",
-    auraImage: "chest-aura-2.svg",
     accent: "#baa8de",
   },
   {
     title: "Third Place",
-    amount: "₹10,000",
-    note: "Additional rewards & sponsor benefits",
-    subnote: "To be announced.",
-    closedImage: "chest-3-closed.png",
-    openImage: "chest-3-open.png",
-    auraImage: "chest-aura-3.svg",
     accent: "#c98c57",
   },
 ] as const;
@@ -360,19 +348,12 @@ export const faqs = [
   },
 ] as const;
 
-export const keepers = [
-  {
-    name: "Diptimayee Patra",
-    phone: "+91 70030 57157",
-    href: "tel:+917003057157",
-  },
-  { name: "MD ASIF", phone: "+91 74393 46955", href: "tel:+917439346955" },
-  {
-    name: "Pratyay Chatterjee",
-    phone: "+91 89183 89523",
-    href: "tel:+918918389523",
-  },
-] as const;
+export const keepers: readonly { name: string; phone?: string }[] = [
+  { name: "Srija Mukherjee" },
+  { name: "Prajukta Saha" },
+  { name: "Anish Dey" },
+  { name: "Pritim Paul" },
+];
 
 export const socialLinks = [
   {
@@ -405,4 +386,5 @@ export const socialLinks = [
 export const previousChapters = [
   { label: "InnoFusion 1.0 — 2024", href: "https://v1.innofusion.tech/" },
   { label: "InnoFusion 2.0 — 2025", href: "https://v2.innofusion.tech/" },
+  { label: "InnoFusion 3.0 - 2026", href: "https://www.innofusion.tech/" },
 ] as const;
