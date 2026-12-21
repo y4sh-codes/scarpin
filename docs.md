@@ -65,7 +65,7 @@ docker compose exec -T postgres psql -U innofusion -d innofusion -c "
 "
 ```
 
-Expect Redis to return `PONG`, both SQS URLs to appear, and MinIO to return HTTP `403` for anonymous bucket listing. Substitute the configured bucket if you changed `R2_BUCKET_NAME`. With all migrations applied, the database has fifteen public tables, eight enums, fifteen primary keys, nineteen foreign keys, ten unique constraints, and two check constraints.
+Expect Redis to return `PONG`, both SQS URLs to appear, and MinIO to return HTTP `403` for anonymous bucket listing. Substitute the configured bucket if you changed `R2_BUCKET_NAME`. With all migrations applied, the database has sixteen public tables, eight enums, sixteen primary keys, twenty foreign keys, ten unique constraints, and two check constraints.
 
 To check seed repeatability, run `just db-seed` twice and confirm each fixture appears once:
 
@@ -730,6 +730,139 @@ Signing and completion share a limit of 20 requests per minute per signed-in use
    The dispatcher validates its runtime configuration before polling. On shutdown it cancels the queue request and disconnects any active dispatch transaction so unpublished work can be retried. A 10-second shutdown deadline bounds the process exit if a dependency stalls.
 
    To finish the disposable smoke test, exit the third shell, stop the dispatcher and app with Ctrl+C, then run `just docker-down`.
+
+### Test issue #7 on Ubuntu
+
+The upload worker consumes `file-scan`, reads the private object using its committed ETag, and checks the exact size, format signature, and SHA-256 before scanning with ClamAV. The configured maximum stays at or below 10 MiB. A clean submission records `CLEAN` and `SUBMITTED` and stores PDF page count, title, and producer when applicable. A confirmed invalid file records `REJECTED` with a safe reason code such as `FORMAT_MISMATCH`. Dependency failures and scanner limits that prevent a verdict leave the file pending for retry.
+
+1. On the Ubuntu server, prepare a disposable checkout. Switch to the feature branch after it is published, or use `main` after merge.
+
+   ```bash
+   git fetch origin
+   git switch feat/7-upload-scanner
+   umask 077
+   just setup
+   chmod 600 .env
+   sudo apt-get update
+   sudo apt-get install -y clamav-daemon clamav-freshclam poppler-utils
+   ```
+
+   Use the disposable database, MinIO, and LocalStack values from the issue #6 runbook. Set a future `SUBMISSION_DEADLINE_UTC` for those smoke uploads. For live deployment, keep the R2 bucket private and set the scanner's bucket credential to read objects. Configure `SQS_FILE_SCAN_QUEUE_URL` and `SQS_EMAIL_QUEUE_URL` as separate queues. The scanner needs `ReceiveMessage`, `ChangeMessageVisibility`, and `DeleteMessage` on `file-scan`, and `SendMessage` on `email`.
+
+2. Configure the Ubuntu ClamAV daemon over a Unix socket. Use `sudoedit /etc/clamav/clamd.conf` and set or update these values. Keep the distro's freshclam signature updater enabled.
+
+   ```text
+   LocalSocket /run/clamav/clamd.ctl
+   LocalSocketGroup clamav
+   LocalSocketMode 660
+   StreamMaxLength 10M
+   MaxFileSize 10M
+   MaxScanSize 50M
+   AlertExceedsMax yes
+   AlertEncrypted yes
+   ```
+
+   ```bash
+   sudo systemctl enable --now clamav-freshclam.service
+   sudo usermod -aG clamav "$(id -un)"
+   sudo systemctl enable --now clamav-daemon.service
+   sudo systemctl restart clamav-daemon.service
+   sudo systemctl status clamav-daemon.service
+   test -S /run/clamav/clamd.ctl
+   pdfinfo src/modules/submissions/fixtures/clean.pdf
+   ```
+
+   Sign out and back in before running the worker interactively so the shell has the `clamav` group. The default socket path is `/run/clamav/clamd.ctl`. Set `CLAMD_SOCKET_PATH` in `.env` if yours differs. The test PDF should report one page and the title `Upload fixture`.
+
+3. Start the disposable dependencies, apply migrations, and run the scanner integration test. It uses temporary storage keys and queues and cleans up its database fixtures. Run it only against disposable providers.
+
+   ```bash
+   just docker-up
+   just db-migrate
+   just db-seed
+   just ci
+   SCARPIN_SCANNER_TEST_SERVICES=1 bun test src/modules/submissions/scanner.e2e.test.ts
+   ```
+
+   To configure LocalStack redrive for the main smoke-test queue, create a dead-letter queue and attach it to `file-scan`. Use the equivalent redrive policy on the deployed SQS queue.
+
+   ```bash
+   scan_url=$(docker compose exec -T localstack awslocal sqs get-queue-url \
+     --queue-name file-scan --query QueueUrl --output text)
+   dlq_url=$(docker compose exec -T localstack awslocal sqs create-queue \
+     --queue-name file-scan-dlq --query QueueUrl --output text)
+   dlq_arn=$(docker compose exec -T localstack awslocal sqs get-queue-attributes \
+     --queue-url "$dlq_url" --attribute-names QueueArn --query Attributes.QueueArn --output text)
+   policy=$(jq -cn --arg arn "$dlq_arn" \
+     '{RedrivePolicy:({deadLetterTargetArn:$arn,maxReceiveCount:5}|tojson)}')
+   docker compose exec -T localstack awslocal sqs set-queue-attributes \
+     --queue-url "$scan_url" --attributes "$policy"
+   ```
+
+4. For an HTTP smoke test, run these commands in three Ubuntu shells from the checkout.
+
+   ```bash
+   bun run dev --hostname 127.0.0.1 --port 3000
+   ```
+
+   ```bash
+   just worker-file-scan-dispatch
+   ```
+
+   ```bash
+   just worker-upload
+   ```
+
+   Follow the issue #6 upload and completion steps in a fourth shell. Replace the line that writes the placeholder PDF with `cp src/modules/submissions/fixtures/clean.pdf "$file"`. Skip the issue #6 manual receive on `file-scan` while the worker is running. Poll the status endpoint until the scanner reports its verdict.
+
+   ```bash
+   curl -fsS -b "$cookie" "$base/api/submissions/status?teamId=$team_id" \
+     | jq -e '.submission | .status == "SUBMITTED" and .scanStatus == "CLEAN"'
+   docker compose exec -T postgres psql -U innofusion -d innofusion -v file_id="$file_id" <<'SQL'
+   SELECT scan_status, scan_rejection_reason, pdf_metadata
+     FROM submission_files WHERE id = :'file_id'::uuid;
+   SELECT payload->>'template' AS template, published_at
+     FROM scan_email_outbox WHERE file_id = :'file_id'::uuid;
+   SQL
+   ```
+
+   Expect one page and a published `submission-clean` job. Repeat with a new test team and write `printf '%s\n' 'Not a PDF' > "$file"` instead. Expect `REJECTED`, `FORMAT_MISMATCH`, and a published `file-rejected` job. Issue #8 will consume those email jobs. A file whose scan cannot finish stays pending, and repeated delivery eventually reaches the configured DLQ. Restore the dependency before redriving those messages.
+
+5. For continuous deployment, create `/etc/systemd/system/innofusion-upload-worker.service` with your paths and service account. Keep the issue #6 file-scan dispatcher running separately.
+
+   ```ini
+   [Unit]
+   Description=InnoFusion upload scanner
+   After=network-online.target clamav-daemon.service
+   Wants=network-online.target clamav-daemon.service
+
+   [Service]
+   User=YOUR_SERVER_USER
+   SupplementaryGroups=clamav
+   WorkingDirectory=/ABSOLUTE/PATH/TO/scarpin
+   EnvironmentFile=/ABSOLUTE/PATH/TO/scarpin/.env
+   ExecStart=/ABSOLUTE/PATH/TO/bun src/workers/upload-worker.ts
+   NoNewPrivileges=yes
+   PrivateTmp=yes
+   Restart=on-failure
+   RestartSec=5
+   TimeoutStopSec=15s
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   command -v bun
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now innofusion-upload-worker
+   sudo systemctl status innofusion-upload-worker
+   sudo journalctl -u innofusion-upload-worker -n 50
+   ```
+
+   One worker handles one scan at a time, renews SQS visibility during processing, and deletes the message after the verdict and email outbox commit. On shutdown it stops polling, gives active work eight seconds to finish, and exits within 12 seconds if dependencies stall. A repeat delivery reuses the committed outcome and outbox job. The email publisher retries unresolved sends after 30 seconds with the same delivery key.
+
+   To stop the disposable stack, exit the smoke-test shell, stop the three running commands with Ctrl+C, then run `just docker-down`.
 
 ### Serve the Ubuntu deployment over HTTPS
 
