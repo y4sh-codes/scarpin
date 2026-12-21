@@ -27,12 +27,12 @@ export function scanForMalware(
     const abort = () => socket.destroy(new Error("Malware scan interrupted."));
     let response = "";
     signal.addEventListener("abort", abort, { once: true });
-    socket.once("close", () => signal.removeEventListener("abort", abort));
+    socket.once("close", () => {
+      signal.removeEventListener("abort", abort);
+      reject(new Error("Malware scanner returned no verdict."));
+    });
     socket.once("error", () =>
       reject(new Error("Malware scanner unavailable.")),
-    );
-    socket.once("end", () =>
-      reject(new Error("Malware scanner returned no verdict.")),
     );
     socket.once("connect", () => {
       const length = Buffer.alloc(4);
