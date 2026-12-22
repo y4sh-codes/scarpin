@@ -17,3 +17,6 @@ next-env.d.ts
 .docker-data/
 docker-data/
 /personal
+# Playwright output
+/test-results/
+/playwright-report/
