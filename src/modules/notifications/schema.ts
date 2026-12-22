@@ -33,3 +33,49 @@ export const scanEmailJob = z
   );
 
 export type ScanEmailJob = z.infer<typeof scanEmailJob>;
+
+const recipient = {
+  version: common.version,
+  deliveryKey: common.deliveryKey,
+  recipientUserId: common.recipientUserId,
+  correlationId: common.correlationId,
+  traceparent: common.traceparent,
+};
+
+const participantEmailJob = z
+  .discriminatedUnion("template", [
+    z.strictObject({
+      ...recipient,
+      template: z.literal("registration-confirmation"),
+    }),
+    z.strictObject({
+      ...recipient,
+      template: z.literal("team-joined"),
+      teamId: z.uuid(),
+    }),
+    z.strictObject({
+      ...recipient,
+      template: z.literal("evaluator-assignment"),
+      assignmentId: z.uuid(),
+    }),
+  ])
+  .refine(
+    (job) => {
+      const reference =
+        job.template === "team-joined"
+          ? `:${job.teamId}`
+          : job.template === "evaluator-assignment"
+            ? `:${job.assignmentId}`
+            : "";
+      return (
+        job.deliveryKey === `${job.template}${reference}:${job.recipientUserId}`
+      );
+    },
+    {
+      path: ["deliveryKey"],
+      message: "The delivery key must identify this event and recipient.",
+    },
+  );
+
+export const emailJob = z.union([scanEmailJob, participantEmailJob]);
+export type EmailJob = z.infer<typeof emailJob>;
