@@ -61,6 +61,13 @@ export function SubmissionPortal({ userId }: { userId: string }) {
   const current =
     status.data?.submission ??
     (completed?.teamId === team?.team_id ? completed?.status : undefined);
+  const unavailable = roster.error ?? status.error;
+  const canSubmit =
+    team?.leader_user_id === userId &&
+    status.isCurrent &&
+    status.data?.submission === null &&
+    !current &&
+    unavailable == null;
   const [stage, setStage] = useState<
     "idle" | "preparing" | "uploading" | "finalizing"
   >("idle");
@@ -98,7 +105,7 @@ export function SubmissionPortal({ userId }: { userId: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!team || active.current || team.leader_user_id !== userId) return;
+    if (!canSubmit || active.current) return;
     const fields = new FormData(event.currentTarget);
     const details = submissionDetails.safeParse({
       teamId: team.team_id,
@@ -161,13 +168,6 @@ export function SubmissionPortal({ userId }: { userId: string }) {
     }
   }
 
-  const unavailable = roster.error ?? status.error;
-  const canSubmit =
-    team &&
-    team.leader_user_id === userId &&
-    status.data &&
-    !current &&
-    !unavailable;
   return (
     <main className="portal-main">
       <div className="portal-heading">
@@ -202,9 +202,10 @@ export function SubmissionPortal({ userId }: { userId: string }) {
           </Link>
         </section>
       )}
-      {!unavailable && (!roster.data || (team && !status.data)) && (
-        <p role="status">Loading submission status…</p>
-      )}
+      {unavailable == null &&
+        (!roster.data || (team && !current && !status.isCurrent)) && (
+          <p role="status">Loading submission status…</p>
+        )}
       {team && current && (
         <section
           className="portal-panel portal-submission-card"
@@ -223,6 +224,7 @@ export function SubmissionPortal({ userId }: { userId: string }) {
         </section>
       )}
       {team &&
+        status.isCurrent &&
         status.data?.submission === null &&
         !current &&
         team.leader_user_id !== userId && (

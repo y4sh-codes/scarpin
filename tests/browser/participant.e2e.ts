@@ -94,6 +94,12 @@ test("leader and teammate finish a direct upload and see the scanner verdict", a
 
     let failedCompletion: string | null = null;
     let deadlineReported = false;
+    let conflictReported = false;
+    const refresh = Promise.withResolvers<void>();
+    await page.route("**/api/submissions/status?*", async (route) => {
+      if (conflictReported) await refresh.promise;
+      await route.continue();
+    });
     await page.route("**/api/submissions/complete", async (route) => {
       if (failedCompletion === null) {
         failedCompletion = route.request().postData();
@@ -116,7 +122,18 @@ test("leader and teammate finish a direct upload and see the scanner verdict", a
           },
         });
       } else {
-        await route.continue();
+        const response = await route.fetch();
+        expect(response.status()).toBe(202);
+        conflictReported = true;
+        await route.fulfill({
+          status: 409,
+          json: {
+            error: {
+              code: "SUBMISSION_EXISTS",
+              message: "This team already has a submission.",
+            },
+          },
+        });
       }
     });
     await page.getByRole("link", { name: "Open submission" }).click();
@@ -162,7 +179,15 @@ test("leader and teammate finish a direct upload and see the scanner verdict", a
     await expect(
       page.getByRole("button", { name: "Retry finalization" }),
     ).toHaveCount(0);
-    await page.getByRole("button", { name: "Upload and submit" }).click();
+    try {
+      await page.getByRole("button", { name: "Upload and submit" }).click();
+      await expect(page.getByText("Loading submission status…")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Upload and submit" }),
+      ).toHaveCount(0);
+    } finally {
+      refresh.resolve();
+    }
     await expect(page.getByText("Submitted", { exact: true })).toBeVisible({
       timeout: 30_000,
     });

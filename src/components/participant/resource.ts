@@ -63,6 +63,7 @@ export function useResource<T>(
     ? {
         data: state.data,
         error: state.revision === refresh ? state.error : undefined,
+        isCurrent: state.revision === refresh,
       }
-    : { data: undefined, error: undefined };
+    : { data: undefined, error: undefined, isCurrent: false };
 }
