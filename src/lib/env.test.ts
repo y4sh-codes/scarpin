@@ -60,8 +60,10 @@ test("loads the email worker without storage or scanner runtime settings", () =>
     ),
   );
   const env = loadEmailWorkerEnv(source);
-  expect(env.SQS_EMAIL_QUEUE_URL).toBe(example.SQS_EMAIL_QUEUE_URL);
-  expect(env.NOTIFICATION_FROM_EMAIL).toBe(example.NOTIFICATION_FROM_EMAIL);
+  expect(env).toMatchObject({
+    SQS_EMAIL_QUEUE_URL: example.SQS_EMAIL_QUEUE_URL,
+    NOTIFICATION_FROM_EMAIL: example.NOTIFICATION_FROM_EMAIL,
+  });
 });
 
 test("names both AWS credential fields when either one is missing", () => {
