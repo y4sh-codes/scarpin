@@ -80,6 +80,22 @@ export function SubmissionPortal({ userId }: { userId: string }) {
     setRefresh((value) => value + 1);
   }
 
+  function handleCompletionError(failure: unknown) {
+    setError(errorMessage(failure));
+    if (!(failure instanceof PortalApiError)) return;
+    switch (failure.code) {
+      case "SUBMISSION_DEADLINE_PASSED":
+      case "UPLOAD_EXPIRED":
+      case "UPLOAD_NOT_FOUND":
+        setRetry(undefined);
+        break;
+      case "SUBMISSION_EXISTS":
+        setRetry(undefined);
+        setRefresh((value) => value + 1);
+        break;
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!team || active.current || team.leader_user_id !== userId) return;
@@ -117,14 +133,7 @@ export function SubmissionPortal({ userId }: { userId: string }) {
       setRetry(completion);
       await finish(completion, controller.signal);
     } catch (failure) {
-      if (!controller.signal.aborted) {
-        setError(errorMessage(failure));
-        if (
-          failure instanceof PortalApiError &&
-          failure.code === "SUBMISSION_EXISTS"
-        )
-          setRefresh((value) => value + 1);
-      }
+      if (!controller.signal.aborted) handleCompletionError(failure);
     } finally {
       active.current = null;
       if (!controller.signal.aborted) setStage("idle");
@@ -145,17 +154,7 @@ export function SubmissionPortal({ userId }: { userId: string }) {
     try {
       await finish(retry, controller.signal);
     } catch (failure) {
-      if (controller.signal.aborted) return;
-      setError(errorMessage(failure));
-      if (failure instanceof PortalApiError) {
-        if (
-          failure.code === "UPLOAD_EXPIRED" ||
-          failure.code === "UPLOAD_NOT_FOUND"
-        )
-          setRetry(undefined);
-        if (failure.code === "SUBMISSION_EXISTS")
-          setRefresh((value) => value + 1);
-      }
+      if (!controller.signal.aborted) handleCompletionError(failure);
     } finally {
       active.current = null;
       if (!controller.signal.aborted) setStage("idle");

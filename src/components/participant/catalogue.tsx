@@ -28,6 +28,12 @@ export function Catalogue() {
   );
   const failure = domains.error ?? problems.error;
 
+  function changeDomainPage(page: number) {
+    setDomainNumber(page);
+    setSelected(null);
+    setProblemNumber(1);
+  }
+
   return (
     <main className="portal-main">
       <section className="portal-hero">
@@ -72,7 +78,7 @@ export function Catalogue() {
                 className="portal-button"
                 type="button"
                 disabled={domainNumber === 1}
-                onClick={() => setDomainNumber(domainNumber - 1)}
+                onClick={() => changeDomainPage(domainNumber - 1)}
               >
                 Previous
               </button>
@@ -80,7 +86,7 @@ export function Catalogue() {
                 className="portal-button"
                 type="button"
                 disabled={!domains.data?.hasMore}
-                onClick={() => setDomainNumber(domainNumber + 1)}
+                onClick={() => changeDomainPage(domainNumber + 1)}
               >
                 Next
               </button>
