@@ -88,7 +88,7 @@ export function Catalogue() {
           )}
         </aside>
         <div className="portal-stack">
-          {failure && (
+          {failure != null && (
             <div className="portal-notice" role="alert">
               <p>{errorMessage(failure)}</p>
               <button

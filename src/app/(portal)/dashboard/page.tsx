@@ -1,10 +1,5 @@
-import { requirePageRole } from "../../auth-guard";
+import { TeamDashboard } from "@/components/participant/team";
 
-export default async function DashboardPage() {
-  await requirePageRole("PARTICIPANT");
-  return (
-    <main>
-      <h1>Participant dashboard</h1>
-    </main>
-  );
+export default function DashboardPage() {
+  return <TeamDashboard />;
 }
