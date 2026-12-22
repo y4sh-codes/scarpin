@@ -949,6 +949,101 @@ The portal shares the existing Next.js process with the API. The participant pag
    just docker-down
    ```
 
+### Email worker schema extensions
+
+`notification_outbox` records sign-up and team membership events alongside their originating changes. `email_deliveries` records the stable delivery key, first attempt, request fingerprint, and provider outcome. The tables support durable publishing and prevent a late replay from resending an accepted email after Redis or provider idempotency records expire. Existing scanner notifications keep using `scan_email_outbox`.
+
+### Test issue #8 on Ubuntu
+
+The email worker sends registration confirmations, team join confirmations, scan acceptance and rejection notices, and evaluator assignment messages. Registration confirmation records are created by the credential-account insert in the Better Auth transaction. The migration applies to new registrations. The worker can process an evaluator assignment job once the assignment-producing feature publishes it. Existing invite links continue to be shared from the team dashboard.
+
+1. Use a disposable Ubuntu checkout for the integration tests. Once the feature branch is on GitHub, set up the database, Redis, and LocalStack. `just docker-up` creates both the local email queue and its dead-letter queue.
+
+   ```bash
+   git fetch origin
+   git switch feat/8-email-workers
+   just setup
+   chmod 600 .env
+   just docker-up
+   just db-migrate
+   just ci
+   SCARPIN_EMAIL_TEST_SERVICES=1 BETTER_AUTH_TELEMETRY=false \
+     bun test src/modules/notifications/email.e2e.test.ts
+   ```
+
+   The integration runner uses generated accounts, dedicated queues, and an injected fake Resend transport. Run it before signing up test accounts in the disposable checkout. Do not run the live email worker on that test database. The test verifies sign-up and membership handoff, an acceptance response lost in transit, duplicate delivery, an evaluator assignment, and dead-letter redrive. Shut down the disposable services with `just docker-down`.
+
+2. For staging or production email, ask college IT for a verified sender subdomain and the provider's DNS records. Confirm SPF and DKIM in Resend and coordinate DMARC with the college. Create a sending-only key scoped to the verified domain. Store it as `NOTIFICATION_PROVIDER_API_KEY`, set `NOTIFICATION_FROM_EMAIL` to the approved address, and set `APP_URL` to the public HTTPS origin. Keep the key in a private environment file readable by the service account.
+
+3. From an administrator shell with AWS CLI credentials, create the live email queue and its dead-letter queue. Install `jq` if needed. Use a fresh pair of names for staging or reuse existing queues by obtaining their URLs first. Set `AWS_REGION` to the chosen region.
+
+   ```bash
+   aws --version
+   sudo apt-get install -y jq
+   export AWS_REGION=us-east-1
+   email_url=$(aws sqs create-queue --queue-name email --query QueueUrl --output text)
+   dlq_url=$(aws sqs create-queue --queue-name email-dlq --attributes MessageRetentionPeriod=1209600 --query QueueUrl --output text)
+   dlq_arn=$(aws sqs get-queue-attributes --queue-url "$dlq_url" \
+     --attribute-names QueueArn --query Attributes.QueueArn --output text)
+   attributes=$(jq -cn --arg arn "$dlq_arn" \
+     '{RedrivePolicy: ({deadLetterTargetArn: $arn, maxReceiveCount: 6} | tostring)}')
+   aws sqs set-queue-attributes --queue-url "$email_url" --attributes "$attributes"
+   aws sqs get-queue-attributes --queue-url "$email_url" --attribute-names RedrivePolicy
+   ```
+
+   Put the email queue URL in `SQS_EMAIL_QUEUE_URL` and leave `SQS_ENDPOINT_URL` unset for Amazon SQS. Give the worker identity `GetQueueAttributes`, `SendMessage`, `ReceiveMessage`, `ChangeMessageVisibility`, and `DeleteMessage` on the email queue. The worker verifies the redrive policy at startup. Use separate operator permissions for inspecting and redriving its dead-letter queue.
+
+4. Apply the migrations before accepting registrations on the new deployment. Keep `SUBMISSION_DEADLINE_UTC` blank for the December registration launch. Start the web process using the HTTPS section below and run the email worker under its own service.
+
+   ```bash
+   just db-migrate
+   command -v bun
+   ```
+
+   Create `/etc/systemd/system/innofusion-email-worker.service` with your service account and the paths from your server.
+
+   ```ini
+   [Unit]
+   Description=InnoFusion email worker
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=YOUR_SERVER_USER
+   WorkingDirectory=/ABSOLUTE/PATH/TO/scarpin
+   EnvironmentFile=/ABSOLUTE/PATH/TO/scarpin/.env
+   ExecStart=/ABSOLUTE/PATH/TO/bun src/workers/email-worker.ts
+   Restart=on-failure
+   RestartSec=5
+   TimeoutStopSec=15s
+   NoNewPrivileges=yes
+   PrivateTmp=yes
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now innofusion-email-worker
+   sudo systemctl status innofusion-email-worker
+   sudo journalctl -u innofusion-email-worker -n 50
+   ```
+
+5. Test with a new staging account whose inbox you control. Open the HTTPS portal and register, verify the confirmation reaches the inbox, then sign out and back in. Create a team with one account and accept the invite with a second account to verify the new member's confirmation. Check the sender and links in both emails. On staging, stop the email worker, register another owned test inbox, and restart the worker. The account should sign in immediately and its queued confirmation should arrive after restart.
+
+   ```bash
+   curl -fsS https://your-app.example/api/health
+   sudo systemctl stop innofusion-email-worker
+   # Register the staging account in your browser before starting the worker again.
+   sudo systemctl start innofusion-email-worker
+   sudo journalctl -u innofusion-email-worker -n 50
+   aws sqs get-queue-attributes --queue-url "$dlq_url" \
+     --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+   ```
+
+   The worker acknowledges a sent or previously accepted message after checking PostgreSQL. Retryable failures use SQS visibility delays, with additional time when the provider supplies a valid Retry-After value. Unprocessable and exhausted messages reach the dead-letter queue. If a provider response was lost and the local 23-hour retry window has closed, or the resolved recipient or template has since changed, reconcile the original send in Resend before redriving. Do not clear the delivery record to force an automatic resend. Logs give the correlation ID and outcome without including the email address or provider key.
+
 ### Serve the Ubuntu deployment over HTTPS
 
 Set `APP_URL`, `NEXT_PUBLIC_APP_URL`, and `BETTER_AUTH_URL` to the same public HTTPS origin without a path. Use deployment credentials in `.env`. Keep PostgreSQL and Redis on private interfaces. Build and start Next.js on loopback behind your HTTPS reverse proxy.
