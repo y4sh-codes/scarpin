@@ -67,7 +67,7 @@ export function renderEmail(
     case "registration-confirmation":
       subject = "Your InnoFusion registration is confirmed";
       message =
-        "Your registration is complete. Sign in to create or join a team. Idea submissions open on 3 April 2027.";
+        "Your registration is complete. Sign in to create or join a team. Check the portal for submission updates.";
       path = "/team";
       break;
   }

@@ -49,10 +49,9 @@ export async function publishOutboxJob<
     if (!row) return false;
     signal.throwIfAborted();
     const correlationId = z.uuid().safeParse(row.correlationId);
-    const field = "fileId" in row ? "fileId" : "deliveryKey";
     const id = "fileId" in row ? row.fileId : row.deliveryKey;
     const fields = {
-      [field]: id,
+      ...("fileId" in row && { fileId: row.fileId }),
       ...(correlationId.success && { correlationId: correlationId.data }),
     };
     const nextAttemptAt = sql`clock_timestamp() + interval '30 seconds'`;

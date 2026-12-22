@@ -19,8 +19,17 @@ return 0
 export type EmailOutcome =
   | { kind: "sent" }
   | { kind: "duplicate" }
-  | { kind: "retry"; retryAfter?: number }
+  | { kind: "retry"; retryAfter?: number; providerStatus?: number }
   | { kind: "terminal"; reason: string };
+
+export class EmailProcessingError extends Error {
+  constructor(
+    readonly operation: string,
+    cause: unknown,
+  ) {
+    super("Email processing failed.", { cause });
+  }
+}
 
 export function createEmailProcessor({
   database,
@@ -40,13 +49,17 @@ export function createEmailProcessor({
     const key = `notification:v1:lease:${job.deliveryKey}`;
     const existing = eq(emailDeliveries.deliveryKey, job.deliveryKey);
     const token = randomUUID();
-    const claim = await runRedisCommand(
-      (client) => client.set(key, token, { NX: true, EX: 45 }),
-      redisUrl,
-    );
-    if (!claim) return { kind: "retry" };
-
+    let operation = "redis_claim";
+    let claimed = false;
     try {
+      claimed = Boolean(
+        await runRedisCommand(
+          (client) => client.set(key, token, { NX: true, EX: 45 }),
+          redisUrl,
+        ),
+      );
+      if (!claimed) return { kind: "retry" };
+      operation = "read_delivery";
       const [delivery] = await db
         .select({
           sentAt: emailDeliveries.sentAt,
@@ -62,6 +75,7 @@ export function createEmailProcessor({
       if (delivery && !delivery.retryableAge)
         return { kind: "terminal", reason: "IDEMPOTENCY_WINDOW_EXPIRED" };
 
+      operation = "resolve_recipient";
       const recipient = await resolveRecipient(db, job);
       if (!recipient)
         return { kind: "terminal", reason: "RECIPIENT_OR_EVENT_UNAVAILABLE" };
@@ -77,6 +91,7 @@ export function createEmailProcessor({
         if (delivery.fingerprint !== requestFingerprint)
           return { kind: "terminal", reason: "EMAIL_CONTENT_CHANGED" };
       } else {
+        operation = "record_attempt";
         const inserted = await db
           .insert(emailDeliveries)
           .values({ deliveryKey: job.deliveryKey, requestFingerprint })
@@ -86,7 +101,9 @@ export function createEmailProcessor({
       }
 
       signal.throwIfAborted();
+      operation = "send_email";
       const outcome = await send(body, job.deliveryKey, signal);
+      operation = "record_outcome";
       if (outcome.kind === "sent") {
         await db
           .update(emailDeliveries)
@@ -101,16 +118,19 @@ export function createEmailProcessor({
           .where(existing);
       }
       return outcome;
+    } catch (cause) {
+      throw new EmailProcessingError(operation, cause);
     } finally {
-      await runRedisCommand(
-        (client) =>
-          client.eval(releaseLease, { keys: [key], arguments: [token] }),
-        redisUrl,
-      ).catch(() =>
-        log("error", "email.lease_release_failed", {
-          correlationId: job.correlationId,
-        }),
-      );
+      if (claimed)
+        await runRedisCommand(
+          (client) =>
+            client.eval(releaseLease, { keys: [key], arguments: [token] }),
+          redisUrl,
+        ).catch(() =>
+          log("error", "email.lease_release_failed", {
+            correlationId: job.correlationId,
+          }),
+        );
     }
   };
 }

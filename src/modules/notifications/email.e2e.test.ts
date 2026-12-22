@@ -21,6 +21,7 @@ import {
   users,
 } from "../../db/schema";
 import { loadEmailWorkerEnv } from "../../lib/env";
+import { closeRedisConnection } from "../../lib/redis";
 import { getSqsClient } from "../../lib/sqs";
 import { createApp } from "../../server/app";
 import { acceptTeamInvite, createTeam } from "../teams/service";
@@ -309,6 +310,7 @@ test.if(process.env.SCARPIN_EMAIL_TEST_SERVICES === "1")(
           ),
         );
         queue.destroy();
+        closeRedisConnection();
         await database.close();
       }
     }

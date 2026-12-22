@@ -35,7 +35,7 @@ export function createResendSender(
       }
 
       // Drain the response without logging provider content or recipient data.
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => {});
       if (
         [408, 409, 425, 429].includes(response.status) ||
         response.status >= 500
@@ -44,6 +44,7 @@ export function createResendSender(
         const seconds = Number(header);
         return {
           kind: "retry" as const,
+          providerStatus: response.status,
           retryAfter:
             Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined,
         };
@@ -51,7 +52,11 @@ export function createResendSender(
 
       // Provider authentication and permissions can be corrected by an operator.
       if (response.status === 401 || response.status === 403) {
-        return { kind: "retry" as const, retryAfter: 300 };
+        return {
+          kind: "retry" as const,
+          providerStatus: response.status,
+          retryAfter: 300,
+        };
       }
       return { kind: "terminal" as const, reason: "PROVIDER_REJECTED" };
     } catch {
