@@ -881,6 +881,74 @@ The upload worker consumes `file-scan`, reads the private object using its commi
 
    To stop the disposable stack, exit the smoke-test shell, stop the three running commands with Ctrl+C, then run `just docker-down`.
 
+### Test issue #11 on Ubuntu
+
+The portal shares the existing Next.js process with the API. The participant pages are `/domains`, `/sign-up`, `/sign-in`, `/team`, and `/submission`. `/dashboard` also opens the team dashboard. The file-scan dispatcher and upload scanner run as separate processes.
+
+1. After the branch is available on GitHub, use a disposable Ubuntu checkout. Install Bun, Just, and Docker Compose as described above. Run these commands from the repository root.
+
+   ```bash
+   git fetch origin
+   git switch feat/11-participant-portal
+   just setup
+   chmod 600 .env
+   sudo apt-get update
+   sudo apt-get install -y clamav-daemon clamav-freshclam poppler-utils python3-olefile python3-defusedxml
+   sudo usermod -aG clamav "$(id -un)"
+   sudo systemctl enable --now clamav-freshclam clamav-daemon
+   ```
+
+   Sign back in to Ubuntu so the new group takes effect. Wait for the ClamAV signature download to complete before checking its socket. Check the services if the socket is missing.
+
+   ```bash
+   sudo systemctl status clamav-freshclam clamav-daemon
+   test -S /run/clamav/clamd.ctl
+   date -u -d '+1 hour' '+%Y-%m-%dT%H:%M:%SZ'
+   ```
+
+2. Open `.env` with your editor. For the disposable smoke test, set `SUBMISSION_DEADLINE_UTC` to the timestamp just printed and `CLAMD_SOCKET_PATH=/run/clamav/clamd.ctl`. Use the existing MinIO and LocalStack example settings. Set a stable `BETTER_AUTH_SECRET` as described in the issue #3 runbook. For a staging deployment, use its real deadline and private R2 bucket, and set `APP_URL`, `NEXT_PUBLIC_APP_URL`, and `BETTER_AUTH_URL` to the same public HTTPS origin. Apply the issue #6 R2 CORS rule for that origin so the browser can send the signed `PUT` with `Content-Type` and `If-None-Match`.
+
+   Prepare the disposable services and sample catalogue.
+
+   ```bash
+   just docker-up
+   just db-migrate
+   just db-seed
+   just ci
+   ```
+
+3. Start the dispatcher and scanner in separate Ubuntu shells.
+
+   ```bash
+   just worker-file-scan-dispatch
+   ```
+
+   ```bash
+   just worker-upload
+   ```
+
+   Run the browser suite on the disposable MinIO stack from a third shell. Playwright starts and stops Next.js on loopback. After each submission test, it removes the generated accounts, team, submission records, and uploaded objects. The browser and its dependencies are installed on Ubuntu.
+
+   ```bash
+   bun x playwright install --with-deps chromium
+   bun run test:portal
+   ```
+
+4. To try the portal manually from your browser, follow the HTTPS section below on a staging deployment with an R2 endpoint reachable by the browser. Loopback on Ubuntu works for the automated test. A remote browser needs HTTPS for file checksums and clipboard access, and it must be able to reach the host in the signed storage URL.
+
+   - Open `/domains` while signed out. Expand a published domain and check its problem statements.
+   - Register a test leader, sign out, and sign in again. Open `/team`, create a team in a published domain, and verify that the dashboard shows one occupied slot out of four.
+   - Copy the invite link and open it in a separate browser profile. Register or sign in there, then accept the prefilled invitation. Check that the leader's roster updates to two members without refreshing. Confirm the teammate can open `/submission` and sees **Awaiting submission**.
+   - As leader, choose a published problem in your team's domain and fill out the project details. Use `src/modules/submissions/fixtures/clean.pdf` as your test file. In the browser's Network panel, confirm that storage receives one signed `PUT`, and both `/api/submissions/upload-url` and `/api/submissions/complete` receive JSON metadata.
+   - Watch both browser profiles reach **Submitted** after the scanner reports a clean verdict. While the scanner is working, the page displays **Pending scan**. Verify that the teammate has no upload controls.
+   - If the upload succeeded but finalization failed transiently, keep the page open and select **Retry finalization**. This submits the existing object key again. An expired upload intent requires a new upload.
+
+5. Stop both worker commands with Ctrl+C and tear down the disposable stack.
+
+   ```bash
+   just docker-down
+   ```
+
 ### Serve the Ubuntu deployment over HTTPS
 
 Set `APP_URL`, `NEXT_PUBLIC_APP_URL`, and `BETTER_AUTH_URL` to the same public HTTPS origin without a path. Use deployment credentials in `.env`. Keep PostgreSQL and Redis on private interfaces. Build and start Next.js on loopback behind your HTTPS reverse proxy.

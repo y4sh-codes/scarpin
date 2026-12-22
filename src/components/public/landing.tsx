@@ -2352,10 +2352,17 @@ function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
         <div id="registration" className="registration-card">
           <p className="eyebrow">InnoFusion 4.0 · UEM Kolkata</p>
           <h2>Registration</h2>
-          <p>Registration dates are yet to be announced.</p>
+          <div className="registration-actions">
+            <a href="/sign-up" className="button button--gold">
+              Create an account <Arrow />
+            </a>
+            <a href="/sign-in" className="button button--quiet">
+              Sign in <Arrow />
+            </a>
+          </div>
           <motion.a
             className="button button--quiet"
-            href="#tracks"
+            href="/domains"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
             transition={{

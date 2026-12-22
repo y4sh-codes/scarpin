@@ -12,4 +12,5 @@ export async function requirePageRole(role: GlobalRole) {
   if (session.user.status !== "ACTIVE" || !hasRole(session.user.role, [role])) {
     forbidden();
   }
+  return session.user;
 }

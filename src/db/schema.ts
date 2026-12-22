@@ -17,16 +17,16 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { z } from "zod";
+import {
+  accountStatusValues,
+  globalRoleValues,
+} from "../modules/auth/account-values";
 import type { ScanEmailJob } from "../modules/notifications/schema";
 import type { rejectionReason } from "../modules/submissions/scan-artifact";
 import type { pdfMetadata } from "../modules/submissions/scan-tools";
 
-export const globalRole = pgEnum("global_role", [
-  "PARTICIPANT",
-  "EVALUATOR",
-  "ADMIN",
-]);
-export const accountStatus = pgEnum("account_status", ["ACTIVE", "SUSPENDED"]);
+export const globalRole = pgEnum("global_role", globalRoleValues);
+export const accountStatus = pgEnum("account_status", accountStatusValues);
 export const teamStatus = pgEnum("team_status", ["ACTIVE", "INACTIVE"]);
 export const teamRole = pgEnum("team_role", ["LEADER", "MEMBER"]);
 export const submissionStatus = pgEnum("submission_status", [
