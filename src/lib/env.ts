@@ -70,7 +70,17 @@ function hasAwsCredentialsPair(env: {
   return Boolean(env.AWS_ACCESS_KEY_ID) === Boolean(env.AWS_SECRET_ACCESS_KEY);
 }
 
-const credentialsIssue = { path: ["AWS_SECRET_ACCESS_KEY"] };
+const credentialsIssue = {
+  path: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+};
+const emailQueueIssue = { path: ["SQS_EMAIL_QUEUE_URL"] };
+
+function hasSeparateEmailQueue(env: {
+  SQS_FILE_SCAN_QUEUE_URL: string;
+  SQS_EMAIL_QUEUE_URL: string;
+}) {
+  return env.SQS_FILE_SCAN_QUEUE_URL !== env.SQS_EMAIL_QUEUE_URL;
+}
 const emailWorkerSchema = runtimeSettings
   .pick({
     DATABASE_URL: true,
@@ -81,6 +91,7 @@ const emailWorkerSchema = runtimeSettings
     AWS_ACCESS_KEY_ID: true,
     AWS_SECRET_ACCESS_KEY: true,
     SQS_ENDPOINT_URL: true,
+    SQS_FILE_SCAN_QUEUE_URL: true,
     SQS_EMAIL_QUEUE_URL: true,
     NOTIFICATION_PROVIDER_API_KEY: true,
     NOTIFICATION_FROM_EMAIL: true,
@@ -88,16 +99,15 @@ const emailWorkerSchema = runtimeSettings
     OTEL_EXPORTER_OTLP_ENDPOINT: true,
     SENTRY_DSN: true,
   })
-  .refine(hasAwsCredentialsPair, credentialsIssue);
+  .refine(hasAwsCredentialsPair, credentialsIssue)
+  .refine(hasSeparateEmailQueue, emailQueueIssue);
 
 const runtimeSchema = runtimeSettings
   .refine((env) => env.R2_ENDPOINT_URL || env.R2_ACCOUNT_ID, {
     path: ["R2_ACCOUNT_ID"],
   })
   .refine(hasAwsCredentialsPair, credentialsIssue)
-  .refine((env) => env.SQS_FILE_SCAN_QUEUE_URL !== env.SQS_EMAIL_QUEUE_URL, {
-    path: ["SQS_EMAIL_QUEUE_URL"],
-  });
+  .refine(hasSeparateEmailQueue, emailQueueIssue);
 
 function readEnv<T extends z.ZodRawShape>(
   schema: z.ZodObject<T>,
