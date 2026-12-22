@@ -251,43 +251,45 @@ export function TeamDashboard() {
           </section>
         </div>
       )}
-      <dialog
-        ref={dialog}
-        className="portal-dialog"
-        aria-labelledby="create-team-title"
-      >
-        <div className="portal-panel">
-          <div className="portal-actions portal-between">
-            <h2 id="create-team-title">Create a team</h2>
-            <button
-              type="button"
-              className="portal-button"
-              onClick={() => dialog.current?.close()}
-            >
-              Close
-            </button>
+      {roster.data?.team === null && (
+        <dialog
+          ref={dialog}
+          className="portal-dialog"
+          aria-labelledby="create-team-title"
+        >
+          <div className="portal-panel">
+            <div className="portal-actions portal-between">
+              <h2 id="create-team-title">Create a team</h2>
+              <button
+                type="button"
+                className="portal-button"
+                onClick={() => dialog.current?.close()}
+              >
+                Close
+              </button>
+            </div>
+            <form className="portal-form" onSubmit={create}>
+              <label>
+                Team name
+                <input name="name" maxLength={120} required />
+              </label>
+              <CatalogueSelect />
+              {createError && (
+                <p role="alert" className="portal-notice">
+                  {createError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="portal-button primary"
+                disabled={busy}
+              >
+                {busy ? "Creating…" : "Create team"}
+              </button>
+            </form>
           </div>
-          <form className="portal-form" onSubmit={create}>
-            <label>
-              Team name
-              <input name="name" maxLength={120} required />
-            </label>
-            <CatalogueSelect />
-            {createError && (
-              <p role="alert" className="portal-notice">
-                {createError}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="portal-button primary"
-              disabled={busy}
-            >
-              {busy ? "Creating…" : "Create team"}
-            </button>
-          </form>
-        </div>
-      </dialog>
+        </dialog>
+      )}
     </main>
   );
 }

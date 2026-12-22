@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
+import { useState } from "react";
 import { domainPage, problemPage } from "@/modules/catalogue/schema";
 import { errorMessage } from "./api";
 import { useResource } from "./resource";

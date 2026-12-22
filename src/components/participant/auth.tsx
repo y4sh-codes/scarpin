@@ -8,8 +8,16 @@ import { signInSchema, signUpSchema } from "@/modules/auth/credential-schema";
 import { errorMessage, postJson } from "./api";
 import { inviteFragment, readInvite } from "./invite";
 
-const loginResponse = z.object({
-  user: z.object({ role: z.enum(["PARTICIPANT", "EVALUATOR", "ADMIN"]) }),
+const loginResponse = z.strictObject({
+  user: z.strictObject({
+    id: z.uuid(),
+    email: z.email(),
+    fullName: z.string(),
+    phone: z.string().nullable(),
+    emailVerified: z.boolean(),
+    role: z.enum(["PARTICIPANT", "EVALUATOR", "ADMIN"]),
+    status: z.enum(["ACTIVE", "SUSPENDED"]),
+  }),
 });
 const accountPaths = {
   PARTICIPANT: "/team",
@@ -19,7 +27,6 @@ const accountPaths = {
 const logoutResponse = z.object({ success: z.literal(true) });
 
 export function CredentialsForm({ register }: { register: boolean }) {
-  const router = useRouter();
   const [fragment, setFragment] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,7 +69,7 @@ export function CredentialsForm({ register }: { register: boolean }) {
         result.user.role === "PARTICIPANT" && invite
           ? inviteFragment(invite.teamId, invite.code)
           : "";
-      router.replace(accountPaths[result.user.role] + next);
+      window.location.replace(accountPaths[result.user.role] + next);
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);
