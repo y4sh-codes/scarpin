@@ -57,6 +57,13 @@
       "when": 1797909076928,
       "tag": "0007_email_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797909254297,
+      "tag": "0008_registration_email_outbox",
+      "breakpoints": true
     }
   ]
 }

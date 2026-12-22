@@ -1,8 +1,15 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { context, propagation } from "@opentelemetry/api";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDatabase } from "../../db";
-import { domains, teamMembers, teams } from "../../db/schema";
+import {
+  domains,
+  notificationOutbox,
+  teamMembers,
+  teams,
+} from "../../db/schema";
+import { emailJob } from "../notifications/schema";
 import {
   addMember,
   countMembers,
@@ -95,6 +102,7 @@ export function acceptTeamInvite(
   userId: string,
   teamId: string,
   inviteCode: string,
+  correlationId: string,
 ) {
   return getDatabase().db.transaction(async (tx) => {
     await requireLockedParticipant(tx, userId);
@@ -117,6 +125,22 @@ export function acceptTeamInvite(
     }
 
     const membership = await addMember(tx, teamId, userId);
+    const deliveryKey = `team-joined:${teamId}:${userId}`;
+    const carrier: Record<string, string> = {};
+    propagation.inject(context.active(), carrier);
+    const payload = emailJob.parse({
+      version: 1,
+      template: "team-joined",
+      deliveryKey,
+      teamId,
+      recipientUserId: userId,
+      correlationId,
+      traceparent: carrier.traceparent,
+    });
+    await tx
+      .insert(notificationOutbox)
+      .values({ deliveryKey, correlationId, payload })
+      .onConflictDoNothing();
     return { membership, created: true };
   });
 }
