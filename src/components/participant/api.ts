@@ -45,16 +45,18 @@ export function postJson<T>(
   path: `/api/${string}`,
   schema: z.ZodType<T>,
   body: object,
+  signal?: AbortSignal,
 ) {
   return requestJson(path, schema, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
 }
 
 export function errorMessage(error: unknown) {
-  if (error instanceof PortalApiError && error.status === 401) {
+  if (error instanceof PortalApiError && error.code === "UNAUTHENTICATED") {
     return "Your session expired. Sign in to continue.";
   }
   return error instanceof Error

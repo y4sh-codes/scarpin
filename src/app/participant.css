@@ -148,7 +148,7 @@
 .portal-domain-intro {
   background: linear-gradient(110deg, #292030, var(--portal-fill));
 }
-.portal-problem p:last-child {
+.portal-problem p:where(:last-child) {
   white-space: pre-wrap;
 }
 .portal-button {
@@ -169,10 +169,10 @@
   border-color: transparent;
   color: #251b2a;
 }
-.portal-button:hover:not(:disabled) {
+.portal-button:hover:where(:not(:disabled)) {
   border-color: var(--portal-accent);
 }
-.portal-button.primary:hover:not(:disabled) {
+.portal-button.primary:where(:hover:not(:disabled)) {
   background: #f6dfaa;
 }
 .portal-button:disabled {
@@ -330,4 +330,37 @@
 }
 .portal-dialog::backdrop {
   background: #080612b8;
+}
+
+.portal-submission-card {
+  max-width: 47rem;
+}
+.portal-status {
+  display: inline-flex;
+  border-radius: 99rem;
+  padding: 0.32rem 0.72rem;
+  font: 650 0.85rem var(--sans);
+  background: #453346;
+  color: #ffdfa3;
+}
+.portal-status.submitted,
+.portal-status.evaluated {
+  background: #19382e;
+  color: #adf0c7;
+}
+.portal-status.rejected {
+  background: #4a2537;
+  color: #f7becf;
+}
+.portal-fieldset {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.portal-form progress {
+  width: 100%;
+  accent-color: var(--portal-accent);
 }

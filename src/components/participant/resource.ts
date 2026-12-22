@@ -16,6 +16,7 @@ export function useResource<T>(
   const { interval, refresh = 0, shouldPoll } = options;
   const [state, setState] = useState<{
     path: typeof path;
+    revision?: number;
     data?: T;
     error?: unknown;
   }>({ path: null });
@@ -35,7 +36,7 @@ export function useResource<T>(
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
-        setState({ path, data });
+        setState({ path, revision: refresh, data });
         if (!shouldPoll || shouldPoll(data)) schedule();
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -44,6 +45,7 @@ export function useResource<T>(
           (error.status === 401 || error.status === 403);
         setState((previous) => ({
           path,
+          revision: refresh,
           data: !denied && previous.path === path ? previous.data : undefined,
           error,
         }));
@@ -58,6 +60,9 @@ export function useResource<T>(
   }, [path, schema, interval, refresh, shouldPoll]);
 
   return state.path === path && path
-    ? state
+    ? {
+        data: state.data,
+        error: state.revision === refresh ? state.error : undefined,
+      }
     : { data: undefined, error: undefined };
 }
