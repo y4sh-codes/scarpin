@@ -927,7 +927,7 @@ The portal shares the existing Next.js process with the API. The participant pag
    just worker-upload
    ```
 
-   Run the browser suite on the disposable MinIO stack from a third shell. Playwright starts and stops Next.js on loopback. The browser and its dependencies are installed on Ubuntu.
+   Run the browser suite on the disposable MinIO stack from a third shell. Playwright starts and stops Next.js on loopback. After each submission test, it removes the generated accounts, team, submission records, and uploaded objects. The browser and its dependencies are installed on Ubuntu.
 
    ```bash
    bun x playwright install --with-deps chromium
