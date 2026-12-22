@@ -110,6 +110,11 @@ jobs:
       - run: just db-migrate
       - run: docker compose up -d --wait minio localstack
       - run: docker compose run --rm --no-deps minio-init
+      - name: Verify email delivery with PostgreSQL, Redis, and LocalStack
+        run: bun test src/modules/notifications/email.e2e.test.ts
+        env:
+          SCARPIN_EMAIL_TEST_SERVICES: "1"
+          BETTER_AUTH_TELEMETRY: "false"
       - run: bun test src/modules/submissions
         env:
           SCARPIN_SUBMISSIONS_TEST_DB: "1"

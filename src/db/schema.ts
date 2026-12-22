@@ -21,7 +21,7 @@ import {
   accountStatusValues,
   globalRoleValues,
 } from "../modules/auth/account-values";
-import type { ScanEmailJob } from "../modules/notifications/schema";
+import type { EmailJob, ScanEmailJob } from "../modules/notifications/schema";
 import type { rejectionReason } from "../modules/submissions/scan-artifact";
 import type { pdfMetadata } from "../modules/submissions/scan-tools";
 
@@ -348,6 +348,37 @@ export const scanEmailOutbox = pgTable(
       .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
   ],
 );
+
+export const notificationOutbox = pgTable(
+  "notification_outbox",
+  {
+    deliveryKey: varchar("delivery_key", { length: 150 }).primaryKey(),
+    correlationId: uuid("correlation_id").notNull(),
+    payload: jsonb("payload").$type<EmailJob>().notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
+  },
+  (table) => [
+    index("notification_outbox_pending_idx")
+      .on(table.nextAttemptAt, table.deliveryKey)
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
+  ],
+);
+
+export const emailDeliveries = pgTable("email_deliveries", {
+  deliveryKey: varchar("delivery_key", { length: 150 }).primaryKey(),
+  requestFingerprint: varchar("request_fingerprint", { length: 64 }).notNull(),
+  firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  providerId: varchar("provider_id", { length: 128 }),
+  failureCode: varchar("failure_code", { length: 64 }),
+});
 
 export const evaluatorAssignments = pgTable(
   "evaluator_assignments",

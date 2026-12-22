@@ -4,7 +4,9 @@ import { test as base } from "@playwright/test";
 import { inArray } from "drizzle-orm";
 import { openDatabase } from "../../src/db";
 import {
+  emailDeliveries,
   fileScanOutbox,
+  notificationOutbox,
   scanEmailOutbox,
   submissionFiles,
   submissions,
@@ -57,6 +59,25 @@ async function removeParticipants(emails: string[]) {
       }
 
       const fileIds = uploadedFiles.map((row) => row.id);
+      const accounts = await testUsers;
+      const ownedTeams = await testTeams;
+      const scanEmails = await tx
+        .select({ payload: scanEmailOutbox.payload })
+        .from(scanEmailOutbox)
+        .where(inArray(scanEmailOutbox.fileId, fileIds));
+      const emailKeys = [
+        ...accounts.map(({ id }) => `registration-confirmation:${id}`),
+        ...ownedTeams.flatMap(({ id: teamId }) =>
+          accounts.map(({ id }) => `team-joined:${teamId}:${id}`),
+        ),
+        ...scanEmails.map(({ payload }) => payload.deliveryKey),
+      ];
+      await tx
+        .delete(emailDeliveries)
+        .where(inArray(emailDeliveries.deliveryKey, emailKeys));
+      await tx
+        .delete(notificationOutbox)
+        .where(inArray(notificationOutbox.deliveryKey, emailKeys));
       await tx
         .delete(scanEmailOutbox)
         .where(inArray(scanEmailOutbox.fileId, fileIds));
