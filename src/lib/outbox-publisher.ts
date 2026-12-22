@@ -8,7 +8,9 @@ type Database = ReturnType<typeof openDatabase>;
 type Transaction = Parameters<Parameters<Database["db"]["transaction"]>[0]>[0];
 
 export async function publishOutboxJob<
-  Row extends { fileId: string; correlationId?: string },
+  Row extends ({ fileId: string } | { deliveryKey: string }) & {
+    correlationId?: string;
+  },
 >({
   database,
   client,
@@ -47,8 +49,10 @@ export async function publishOutboxJob<
     if (!row) return false;
     signal.throwIfAborted();
     const correlationId = z.uuid().safeParse(row.correlationId);
+    const field = "fileId" in row ? "fileId" : "deliveryKey";
+    const id = "fileId" in row ? row.fileId : row.deliveryKey;
     const fields = {
-      fileId: row.fileId,
+      [field]: id,
       ...(correlationId.success && { correlationId: correlationId.data }),
     };
     const nextAttemptAt = sql`clock_timestamp() + interval '30 seconds'`;
@@ -57,7 +61,7 @@ export async function publishOutboxJob<
     if (!job) {
       await save(
         tx,
-        row.fileId,
+        id,
         onInvalid === "retry"
           ? { nextAttemptAt }
           : {
@@ -88,7 +92,7 @@ export async function publishOutboxJob<
     signal.throwIfAborted();
     await save(
       tx,
-      row.fileId,
+      id,
       sent ? { publishedAt: sql`clock_timestamp()` } : { nextAttemptAt },
     );
     return true;

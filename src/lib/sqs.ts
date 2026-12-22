@@ -3,7 +3,15 @@ import { loadRuntimeEnv } from "./env";
 
 let client: SQSClient | undefined;
 
-export function getSqsClient(env = loadRuntimeEnv()) {
+export function getSqsClient(
+  env: Pick<
+    ReturnType<typeof loadRuntimeEnv>,
+    | "AWS_REGION"
+    | "SQS_ENDPOINT_URL"
+    | "AWS_ACCESS_KEY_ID"
+    | "AWS_SECRET_ACCESS_KEY"
+  > = loadRuntimeEnv(),
+) {
   client ??= new SQSClient({
     region: env.AWS_REGION,
     endpoint: env.SQS_ENDPOINT_URL,
