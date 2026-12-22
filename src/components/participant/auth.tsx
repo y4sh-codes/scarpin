@@ -5,20 +5,11 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { z } from "zod";
 import { signInSchema, signUpSchema } from "@/modules/auth/credential-schema";
+import { identitySchema } from "@/modules/auth/identity-schema";
 import { errorMessage, postJson } from "./api";
 import { inviteFragment, readInvite } from "./invite";
 
-const loginResponse = z.strictObject({
-  user: z.strictObject({
-    id: z.uuid(),
-    email: z.email(),
-    fullName: z.string(),
-    phone: z.string().nullable(),
-    emailVerified: z.boolean(),
-    role: z.enum(["PARTICIPANT", "EVALUATOR", "ADMIN"]),
-    status: z.enum(["ACTIVE", "SUSPENDED"]),
-  }),
-});
+const loginResponse = z.strictObject({ user: identitySchema });
 const accountPaths = {
   PARTICIPANT: "/team",
   EVALUATOR: "/workspace",

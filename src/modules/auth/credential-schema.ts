@@ -11,6 +11,10 @@ export const signUpSchema = signInSchema.extend({
     .string()
     .trim()
     .regex(/^\+?[0-9][0-9 ().-]{5,30}$/)
+    .refine(
+      (value) => value.replace(/\D/g, "").length >= 6,
+      "Enter a phone number with at least six digits.",
+    )
     .optional(),
   password: password.min(8),
 });
