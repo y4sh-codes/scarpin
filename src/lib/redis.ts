@@ -2,9 +2,9 @@ import { createClient } from "redis";
 import { loadRuntimeEnv } from "./env";
 import { log } from "./logger";
 
-function createRedisConnection() {
+function createRedisConnection(url: string) {
   const client = createClient({
-    url: loadRuntimeEnv().REDIS_URL,
+    url,
     disableOfflineQueue: true,
     commandsQueueMaxLength: 1000,
     socket: { connectTimeout: 1000, reconnectStrategy: false },
@@ -29,13 +29,20 @@ type Client = ReturnType<typeof createRedisConnection>["client"];
 let sharedConnection: ReturnType<typeof createRedisConnection> | undefined;
 const commandTimeoutMs = 1200;
 
+export function closeRedisConnection() {
+  const connection = sharedConnection;
+  sharedConnection = undefined;
+  if (connection?.client.isOpen) connection.client.destroy();
+}
+
 export async function runRedisCommand<T>(
   command: (client: Client, remainingMs: () => number) => Promise<T>,
+  url?: string,
 ) {
   const deadline = performance.now() + commandTimeoutMs;
   const remainingMs = () =>
     Math.max(0, Math.floor(deadline - performance.now()));
-  sharedConnection ??= createRedisConnection();
+  sharedConnection ??= createRedisConnection(url ?? loadRuntimeEnv().REDIS_URL);
   const connection = sharedConnection;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
