@@ -1,4 +1,9 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
 import { defineConfig, devices } from "@playwright/test";
+
+// Playwright's Node workers also need the connection settings for teardown.
+if (existsSync(".env")) loadEnvFile();
 
 const port = 3000;
 const origin = `http://127.0.0.1:${port}`;
