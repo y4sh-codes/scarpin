@@ -975,7 +975,7 @@ The email worker sends registration confirmations, team join confirmations, scan
 
 2. For staging or production email, ask college IT for a verified sender subdomain and the provider's DNS records. Confirm SPF and DKIM in Resend and coordinate DMARC with the college. Create a sending-only key scoped to the verified domain. Store it as `NOTIFICATION_PROVIDER_API_KEY`, set `NOTIFICATION_FROM_EMAIL` to the approved address, and set `APP_URL` to the public HTTPS origin. Keep the key in a private environment file readable by the service account.
 
-3. From an administrator shell with AWS CLI credentials, create the live email queue and its dead-letter queue. Install `jq` if needed. Use a fresh pair of names for staging or reuse existing queues by obtaining their URLs first. Set `AWS_REGION` to the chosen region.
+3. From an administrator shell with AWS CLI credentials, create the live email queue and its dead-letter queue. Install `jq` if needed. Use a fresh pair of names for staging or reuse existing queues by obtaining their URLs first. Set `AWS_REGION` in this shell and in the worker's `.env` file to the region that hosts both queues. The `systemd` service reads `.env` when it starts.
 
    ```bash
    aws --version
@@ -991,7 +991,7 @@ The email worker sends registration confirmations, team join confirmations, scan
    aws sqs get-queue-attributes --queue-url "$email_url" --attribute-names RedrivePolicy
    ```
 
-   Put the email queue URL in `SQS_EMAIL_QUEUE_URL` and leave `SQS_ENDPOINT_URL` unset for Amazon SQS. Give the worker identity `GetQueueAttributes`, `SendMessage`, `ReceiveMessage`, `ChangeMessageVisibility`, and `DeleteMessage` on the email queue. The worker verifies the redrive policy at startup. Use separate operator permissions for inspecting and redriving its dead-letter queue.
+   Put the email queue URL in `SQS_EMAIL_QUEUE_URL`, set `SQS_FILE_SCAN_QUEUE_URL` to the distinct scan queue URL, and leave `SQS_ENDPOINT_URL` unset for Amazon SQS. Give the worker identity `GetQueueAttributes`, `SendMessage`, `ReceiveMessage`, `ChangeMessageVisibility`, and `DeleteMessage` on the email queue. The worker verifies the redrive policy at startup. Use separate operator permissions for inspecting and redriving its dead-letter queue.
 
 4. Apply the migrations before accepting registrations on the new deployment. Keep `SUBMISSION_DEADLINE_UTC` blank for the December registration launch. Start the web process using the HTTPS section below and run the email worker under its own service.
 
@@ -1043,6 +1043,20 @@ The email worker sends registration confirmations, team join confirmations, scan
    ```
 
    The worker acknowledges a sent or previously accepted message after checking PostgreSQL. Retryable failures use SQS visibility delays, with additional time when the provider supplies a valid Retry-After value. Unprocessable and exhausted messages reach the dead-letter queue. If a provider response was lost and the local 23-hour retry window has closed, or the resolved recipient or template has since changed, reconcile the original send in Resend before redriving. Do not clear the delivery record to force an automatic resend. Logs give the correlation ID and outcome without including the email address or provider key.
+
+6. After a provider incident, check the dead-letter queue even if normal sending has resumed. With the six-receive policy above, the default retry delays total about 16 minutes. An outage lasting that long can leave registration confirmations in the dead-letter queue awaiting redrive. Longer provider-directed delays can extend that window.
+
+   ```bash
+   aws sqs get-queue-attributes --queue-url "$dlq_url" \
+     --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+   ```
+
+   Compare each candidate's `deliveryKey` with `email_deliveries` and verify uncertain sends in Resend. Once the provider is healthy, redrive valid messages confirmed unsent to the email queue with the original body and delivery key. Keep malformed, permanently rejected, or unresolved messages aside for review. If the entire backlog is confirmed safe, use the bulk redrive below. For a mixed backlog, requeue only the verified messages with SQS **Send and receive messages**, then delete each original after its replacement is accepted. [AWS dead-letter queue redrive](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html)
+
+   ```bash
+   aws sqs start-message-move-task --source-arn "$dlq_arn" --max-number-of-messages-per-second 1
+   aws sqs list-message-move-tasks --source-arn "$dlq_arn" --max-results 1
+   ```
 
 ### Serve the Ubuntu deployment over HTTPS
 
