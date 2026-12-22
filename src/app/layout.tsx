@@ -6,6 +6,7 @@ import "@fontsource-variable/cinzel";
 import "@fontsource-variable/dm-sans";
 import "lenis/dist/lenis.css";
 import "./globals.css";
+import "./participant.css";
 
 const lumos = localFont({
   src: "../../custom fonts/Lumoslatino-XA8K.ttf",
