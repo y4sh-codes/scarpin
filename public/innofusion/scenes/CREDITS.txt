@@ -1,0 +1,5 @@
+Flying Owl 3D model — Google Data Arts Team, Poly by Google, CC BY 3.0
+https://poly.pizza/m/LxDvGVarJ2
+https://creativecommons.org/licenses/by/3.0/
+owl.webp is a 4x4 sprite sheet rendered from the model's wing-flap morph
+animation. The sprite is used for the prize-letter delivery.

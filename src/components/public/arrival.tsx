@@ -3,7 +3,7 @@
 import { animate } from "animejs";
 import { useEffect, useRef, useState } from "react";
 import { ARRIVAL_COMPLETE_EVENT } from "@/lib/motionTokens";
-import { createFlight } from "./eagle-flight";
+import { createFlight } from "./owl-flight";
 
 export function Arrival() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,7 +36,7 @@ export function Arrival() {
     let disposed = false;
     let landing: ReturnType<typeof animate> | undefined;
     let hold = 0;
-    const call = new Audio("/innofusion/loader/eagle-call.mp3");
+    const call = new Audio("/innofusion/loader/owl-hoot.mp3");
     call.preload = "auto";
     call.volume = 0.55;
     let callStarted = false;
@@ -100,28 +100,36 @@ export function Arrival() {
     }, 9000);
     // Start after the model and font are ready; a failed asset cannot trap the page.
     const assetTimeout = window.setTimeout(() => flight.play(), 2500);
-    createFlight(canvas.current, perch.current)
-      .then((result) => {
-        if (disposed) {
-          result.dispose();
-          return;
-        }
-        renderer = result;
-        clearTimeout(assetTimeout);
-        update();
-        flight.play();
-      })
-      .catch(() => {
-        if (!disposed) setShowPerchedFallback(true);
-        clearTimeout(assetTimeout);
-        flight.play();
-      });
+    // Wait a tick so React's development double-mount doesn't create two
+    // WebGL renderers racing on the same canvas.
+    const canvasEl = canvas.current;
+    const perchEl = perch.current;
+    const flightMount = window.setTimeout(() => {
+      if (disposed) return;
+      createFlight(canvasEl, perchEl)
+        .then((result) => {
+          if (disposed) {
+            result.dispose();
+            return;
+          }
+          renderer = result;
+          clearTimeout(assetTimeout);
+          update();
+          flight.play();
+        })
+        .catch(() => {
+          if (!disposed) setShowPerchedFallback(true);
+          clearTimeout(assetTimeout);
+          flight.play();
+        });
+    }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setVisible(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       disposed = true;
+      clearTimeout(flightMount);
       flight.cancel();
       clearTimeout(assetTimeout);
       clearTimeout(watchdog);
@@ -145,7 +153,7 @@ export function Arrival() {
       }}
     >
       <canvas
-        className="arrival-eagle"
+        className="arrival-owl"
         ref={canvas}
         tabIndex={-1}
         aria-hidden="true"
@@ -162,7 +170,7 @@ export function Arrival() {
           >
             a
             <i className="arrival-baseline" />
-            {showPerchedFallback && <i className="arrival-eagle-fallback" />}
+            {showPerchedFallback && <i className="arrival-owl-fallback" />}
           </span>
           <span className="arrival-glyph" aria-hidden="true">
             ding
@@ -193,7 +201,7 @@ export function Arrival() {
         target="_blank"
         rel="noreferrer"
       >
-        Eagle credit
+        Owl credit
       </a>
       <button type="button" onClick={() => setVisible(false)}>
         Skip intro

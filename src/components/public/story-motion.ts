@@ -19,10 +19,10 @@ function passage(trigger: string, start = "top bottom", end = "bottom top") {
   });
 }
 
-// Scrub the 16 poses rendered from the intro eagle's Fly clip. A stationary
+// Scrub the 16 poses rendered from the 3D owl's wing-flap morph. A stationary
 // page does no work, and scrolling backwards rewinds the delivery.
 function deliverLetters(root: HTMLElement) {
-  const wings = root.querySelector<HTMLElement>(".eagle-flight");
+  const wings = root.querySelector<HTMLElement>(".owl-flight");
   const grid = root.querySelector<HTMLElement>(".reward-grid");
   if (!wings || !grid) return;
   const cycle = { frame: 0 };
@@ -31,9 +31,9 @@ function deliverLetters(root: HTMLElement) {
   const to = () =>
     window.innerWidth - grid.getBoundingClientRect().left + wings.offsetWidth;
   passage(".reward-grid", "top 116%", "top 20%")
-    .set(".eagle-delivery", { autoAlpha: 1, xPercent: -30, yPercent: -82 }, 0)
+    .set(".owl-delivery", { autoAlpha: 1, xPercent: -30, yPercent: -82 }, 0)
     .fromTo(
-      ".eagle-delivery",
+      ".owl-delivery",
       { x: from, rotation: 9, scale: 0.58, y: -65 },
       {
         x: destination,
@@ -46,7 +46,7 @@ function deliverLetters(root: HTMLElement) {
       0,
     )
     .to(
-      ".eagle-delivery",
+      ".owl-delivery",
       {
         x: to,
         y: -145,
@@ -70,13 +70,13 @@ function deliverLetters(root: HTMLElement) {
       0,
     )
     .fromTo(
-      ".eagle-letter",
+      ".owl-letter",
       { rotation: 15 },
       { rotation: -15, duration: 0.26, repeat: 1, yoyo: true },
       0,
     )
     .to(
-      ".eagle-letter",
+      ".owl-letter",
       {
         yPercent: 100,
         rotation: 14,

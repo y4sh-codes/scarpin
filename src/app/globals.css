@@ -272,7 +272,7 @@ main:focus {
   letter-spacing: 0.03em;
 }
 .menu-toggle {
-  order: 4;
+  order: 1;
   font-size: 0.85rem;
   display: flex;
   align-items: center;
@@ -1782,7 +1782,7 @@ main:focus {
     linear-gradient(var(--ink), transparent 35%, transparent 75%, var(--ink)),
     url("/innofusion/scenes/library.webp") center / cover;
 }
-.eagle-delivery {
+.owl-delivery {
   position: absolute;
   z-index: 3;
   left: 0;
@@ -1792,23 +1792,69 @@ main:focus {
   pointer-events: none;
   visibility: hidden;
 }
-.eagle-flight,
-.eagle-letter {
+.owl-flight,
+.owl-letter {
   position: absolute;
   inset: 0;
 }
-.eagle-flight {
-  background: url("/innofusion/scenes/eagle.webp") 0 0 / 400% 400%;
-  filter: drop-shadow(0 3px 9px #08071499) brightness(1.35);
+.owl-flight {
+  scale: -1 1;
+  background: url("/innofusion/scenes/owl.webp") 0 0 / 400% 400%;
+  filter: drop-shadow(0 3px 9px #08071499) drop-shadow(0 0 14px #e7c98f55)
+    brightness(1.12);
 }
-.eagle-letter {
+.owl-letter {
   width: 27%;
   height: 24%;
-  top: 66%;
-  left: 14%;
+  top: 82%;
+  left: 44%;
   background:
     url("/innofusion/atmosphere/envelope.webp") center / contain no-repeat;
   transform-origin: 50% 0%;
+}
+.owl-feathers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.owl-feathers i {
+  position: absolute;
+  width: 7px;
+  height: 18px;
+  border-radius: 60% 40% 60% 40%;
+  background: linear-gradient(#e7c98f, #6f5a94);
+  opacity: 0;
+  animation: owl-feather 3.6s ease-in 1.2s infinite;
+}
+.owl-feathers i:nth-child(1) {
+  left: 42%;
+  top: 58%;
+  rotate: 18deg;
+}
+.owl-feathers i:nth-child(2) {
+  left: 52%;
+  top: 62%;
+  rotate: -24deg;
+  animation-delay: 2.1s;
+}
+.owl-feathers i:nth-child(3) {
+  left: 47%;
+  top: 55%;
+  rotate: 8deg;
+  animation-delay: 2.9s;
+}
+@keyframes owl-feather {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0);
+  }
+  12% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-38px, 120px) rotate(140deg);
+  }
 }
 .reward-grid {
   position: relative;
@@ -2848,7 +2894,7 @@ main:focus {
   position: relative;
   display: inline-block;
 }
-.arrival-eagle {
+.arrival-owl {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2862,15 +2908,15 @@ main:focus {
   height: 0;
   vertical-align: baseline;
 }
-.arrival-eagle-fallback {
+.arrival-owl-fallback {
   position: absolute;
-  left: 48%;
-  bottom: 58%;
-  width: clamp(55px, 9vw, 104px);
-  aspect-ratio: 440 / 329;
-  transform: translateX(-72%);
+  left: 52%;
+  bottom: 55%;
+  width: clamp(38px, 5.5vw, 66px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
   background:
-    url("/innofusion/loader/eagle-perched.webp") center / contain no-repeat;
+    url("/innofusion/loader/owl-perched.webp") center / contain no-repeat;
 }
 .arrival-credit {
   position: absolute;

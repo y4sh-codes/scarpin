@@ -1567,9 +1567,14 @@ function Rewards() {
             </button>
           );
         })}
-        <div className="eagle-delivery" aria-hidden="true">
-          <span className="eagle-letter" />
-          <span className="eagle-flight" />
+        <div className="owl-delivery" aria-hidden="true">
+          <span className="owl-letter" />
+          <span className="owl-flight" />
+          <span className="owl-feathers">
+            <i />
+            <i />
+            <i />
+          </span>
         </div>
       </div>
     </section>

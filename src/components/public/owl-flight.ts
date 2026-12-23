@@ -4,6 +4,7 @@ import {
   Box3,
   CatmullRomCurve3,
   DirectionalLight,
+  DoubleSide,
   Euler,
   Group,
   HemisphereLight,
@@ -13,7 +14,6 @@ import {
   PerspectiveCamera,
   Quaternion,
   Scene,
-  SkinnedMesh,
   Texture,
   Vector3,
   WebGLRenderer,
@@ -28,7 +28,7 @@ const entrances = [
 ];
 
 function chooseEntrance() {
-  const key = "innofusion.eagle-entrance";
+  const key = "innofusion.owl-entrance";
   let previous = -1;
   try {
     const value = sessionStorage.getItem(key);
@@ -75,8 +75,10 @@ export async function createFlight(
   };
 
   try {
-    const [gltf] = await Promise.all([
-      new GLTFLoader().loadAsync("/innofusion/loader/bald-eagle.glb"),
+    const loader = new GLTFLoader();
+    const [flyGltf, perchGltf] = await Promise.all([
+      loader.loadAsync("/innofusion/loader/flying-owl.glb"),
+      loader.loadAsync("/innofusion/loader/barn-owl.glb"),
       document.fonts.load('138px "Harry P"'),
     ]);
     const scene = new Scene();
@@ -90,58 +92,78 @@ export async function createFlight(
     const rim = new DirectionalLight(0xa065ff, 4.4);
     rim.position.set(190, 100, -420);
     scene.add(rim);
+    const fill = new DirectionalLight(0x8fb8ff, 1.1);
+    fill.position.set(240, -60, 220);
+    scene.add(fill);
+
+    const collect = (root: Group, smooth: boolean) => {
+      root.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.frustumCulled = false;
+        geometries.add(object.geometry);
+        for (const material of [object.material].flat()) {
+          if (!(material instanceof MeshStandardMaterial)) continue;
+          materials.add(material);
+          for (const value of Object.values(material)) {
+            if (value instanceof Texture) textures.add(value);
+          }
+          material.side = DoubleSide;
+          material.emissive.set(0x451198);
+          material.emissiveIntensity = 0.14;
+        }
+        if (smooth) {
+          object.geometry.computeVertexNormals();
+          for (const material of [object.material].flat()) {
+            if (material instanceof MeshStandardMaterial) {
+              material.flatShading = false;
+            }
+          }
+        }
+      });
+    };
 
     const bird = new Group();
-    bird.add(gltf.scene);
+    bird.add(flyGltf.scene);
     scene.add(bird);
-    gltf.scene.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      geometries.add(object.geometry);
-      for (const material of [object.material].flat()) {
-        if (!(material instanceof MeshStandardMaterial)) continue;
-        materials.add(material);
-        for (const value of Object.values(material)) {
-          if (value instanceof Texture) textures.add(value);
-        }
-        material.color.set(0xc29aff);
-        material.emissive.set(0x451198);
-        material.emissiveIntensity = 0.22;
-      }
-    });
-    const animation = new AnimationMixer(gltf.scene);
+    collect(flyGltf.scene, true);
+
+    const perched = new Group();
+    perched.add(perchGltf.scene);
+    perched.visible = false;
+    scene.add(perched);
+    collect(perchGltf.scene, true);
+
+    const animation = new AnimationMixer(flyGltf.scene);
     mixer = animation;
-    const flyClip = gltf.animations.find((clip) => clip.name === "Fly");
-    const glideClip = gltf.animations.find((clip) => clip.name === "Glide");
-    const idleClip = gltf.animations.find((clip) => clip.name === "Idle");
-    if (!flyClip || !glideClip || !idleClip) {
-      throw new Error("Missing eagle animation");
-    }
+    const flapClip =
+      flyGltf.animations.find((clip) => clip.name === "owl_flyA") ??
+      flyGltf.animations[0];
+    if (!flapClip) throw new Error("Missing owl animation");
+    const flap = animation.clipAction(flapClip).play();
 
-    const fly = animation.clipAction(flyClip).setEffectiveWeight(0).play();
-    const glide = animation.clipAction(glideClip).setEffectiveWeight(0).play();
-    const idle = animation.clipAction(idleClip).play();
-    animation.update(0);
-    function poseBounds() {
-      gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((object) => {
-        if (object instanceof SkinnedMesh) object.skeleton.update();
-      });
-      return new Box3().setFromObject(gltf.scene, true);
+    // The owl's shape lives entirely in morph targets, so measure the flap
+    // envelope instead of the collapsed base mesh.
+    const flightBounds = new Box3();
+    for (const phase of [0, 0.25, 0.5, 0.75]) {
+      flap.time = flapClip.duration * phase;
+      animation.update(0);
+      flyGltf.scene.updateMatrixWorld(true);
+      flightBounds.union(new Box3().setFromObject(flyGltf.scene, true));
     }
+    const ground = flightBounds.min.y;
+    const wingspan = flightBounds.getSize(new Vector3()).x;
 
-    const idleBounds = poseBounds();
-    const ground = idleBounds.min.y;
-    const standingHeight = idleBounds.max.y - ground;
-    idle.setEffectiveWeight(0);
-    glide.setEffectiveWeight(1);
-    animation.update(0);
-    const wingspan = poseBounds().getSize(new Vector3()).x;
+    perchGltf.scene.updateMatrixWorld(true);
+    const perchBounds = new Box3().setFromObject(perchGltf.scene, true);
+    const perchGround = perchBounds.min.y;
+    const perchStanding = perchBounds.max.y - perchGround;
 
     const entrance = chooseEntrance();
     let width = 0;
     let height = 0;
     let progress = 0;
     let route = new CatmullRomCurve3([]);
+    const perchWorld = new Vector3();
     const point = new Vector3();
     const heading = new Vector3();
     const ahead = new Vector3();
@@ -153,15 +175,11 @@ export async function createFlight(
       progress = value;
       const t = MathUtils.clamp(value / 100, 0, 1);
       const touchdown = MathUtils.smootherstep(t, 0.77, 1);
-      const coast =
-        MathUtils.smootherstep(t, 0.37, 0.47) *
-        (1 - MathUtils.smootherstep(t, 0.59, 0.72));
-      fly.setEffectiveWeight((1 - touchdown) * (1 - coast));
-      glide.setEffectiveWeight((1 - touchdown) * coast);
-      idle.setEffectiveWeight(touchdown);
-      fly.time = (t * 4.8) % fly.getClip().duration;
-      glide.time = t * glide.getClip().duration;
-      idle.time = 0;
+      const landed = MathUtils.smootherstep(t, 0.9, 0.97);
+
+      // Flap through the flight, then settle into the wings-down pose.
+      const phase = MathUtils.lerp((t * 9.2) % 1, 0.5, touchdown);
+      flap.time = phase * flapClip.duration;
       animation.update(0);
 
       route.getPoint(t, point);
@@ -177,15 +195,21 @@ export async function createFlight(
       bird.quaternion.copy(orientation).slerp(finalPose, touchdown);
 
       const flightSpan = Math.min(width * 0.42, height * 0.37, 280);
-      const perchHeight = Math.min(width * 0.2, height * 0.15, 118);
-      const scale = MathUtils.lerp(
-        flightSpan / wingspan,
-        perchHeight / standingHeight,
-        touchdown,
-      );
-      bird.scale.setScalar(scale);
+      const scale = MathUtils.lerp(flightSpan / wingspan, 1, touchdown);
+      bird.scale.setScalar(MathUtils.lerp(scale, 0.001, landed));
       bird.position.copy(point);
       bird.position.y -= ground * scale;
+      bird.visible = landed < 0.6;
+
+      const perchHeight = Math.min(width * 0.14, height * 0.1, 82);
+      const perchScale = perchHeight / perchStanding;
+      perched.visible = landed >= 0.6;
+      perched.scale.setScalar(perchScale);
+      perched.position.copy(perchWorld);
+      perched.position.y -=
+        perchGround * perchScale - Math.sin(t * Math.PI * 14) * 1.4 * landed;
+      perched.rotation.y = -0.18;
+
       renderer.render(scene, camera);
     }
 
@@ -206,7 +230,7 @@ export async function createFlight(
         perch.querySelector("i")?.getBoundingClientRect().top ?? rect.bottom;
       const glyph = measure.measureText("a");
       const anchorX = rect.left + glyph.actualBoundingBoxRight * 0.52;
-      const anchorY = baseline - glyph.actualBoundingBoxAscent + 3;
+      const anchorY = baseline - glyph.actualBoundingBoxAscent + 4;
       const toWorld = (x: number, y: number, z: number) => {
         const depth = z * distance;
         const projection = (distance - depth) / distance;
@@ -216,6 +240,7 @@ export async function createFlight(
           depth,
         );
       };
+      perchWorld.copy(toWorld(anchorX, anchorY, 0));
       const side = entrance.side;
       route = new CatmullRomCurve3([
         toWorld(entrance.x * width, entrance.y * height, entrance.depth),
@@ -235,7 +260,7 @@ export async function createFlight(
       draw,
       dispose() {
         window.removeEventListener("resize", resize);
-        animation.uncacheRoot(gltf.scene);
+        animation.uncacheRoot(flyGltf.scene);
         release();
       },
     };

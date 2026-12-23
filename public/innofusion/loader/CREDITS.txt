@@ -1,13 +1,20 @@
+Flying Owl 3D model — Google Data Arts Team, Poly by Google, CC BY 3.0
+https://poly.pizza/m/LxDvGVarJ2
+https://creativecommons.org/licenses/by/3.0/
+The GLB's wing-flap morph animation is played along a curved flight path.
+
+Barn Owl 3D model — Poly by Google, CC BY 3.0
+https://poly.pizza/m/eSEv3rCMKbg
+https://creativecommons.org/licenses/by/3.0/
+Used for the perched owl on the loading wordmark.
+
+Tawny Owl hooting (male) — Vianney Bajart, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Strix_aluco_male.oga
+https://creativecommons.org/licenses/by-sa/4.0/
+Trimmed and normalized to MP3; the adapted audio is shared under CC BY-SA 4.0.
+
+Legacy assets still in this folder:
 Bald Eagle — vinish.dev, CC BY 4.0
 https://vinish.dev/free-3d-models/birds
-https://creativecommons.org/licenses/by/4.0/
-The site applies purple lighting and animates the rig along multiple flight paths.
-
 Bald Eagle on the Ground — Eric Kilby, CC BY-SA 2.0
 https://commons.wikimedia.org/wiki/File:Bald_Eagle_on_the_Ground_(13883187974).jpg
-https://creativecommons.org/licenses/by-sa/2.0/
-The resized, tinted, background-removed eagle-perched.webp adaptation is distributed under CC BY-SA 2.0.
-
-Bald Eagle call — National Park Service, Yellowstone National Park (public domain)
-https://commons.wikimedia.org/wiki/File:Bald_Eagle_Yellowstone_National_Park.ogg
-Re-encoded to MP3 for the loading screen.
