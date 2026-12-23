@@ -211,7 +211,11 @@ export function stageChapters(root: HTMLElement, full: boolean) {
       duration: 0.6,
       ease: "power1.in",
     })
-    .to(".bridge-fog", { xPercent: 12, opacity: 0.07, duration: 1 }, 0);
+    .to(
+      ".bridge-weather--valley",
+      { xPercent: 12, opacity: 0.7, duration: 1 },
+      0,
+    );
 
   traceTimeline(root, full);
   if (full) {

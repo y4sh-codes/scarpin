@@ -95,8 +95,13 @@ export function initLandingAnime(
       window.addEventListener(ARRIVAL_COMPLETE_EVENT, onArrivalComplete, {
         once: true,
       });
-      removeArrivalListener = () =>
+      // Safety net: if the intro never announces (a stalled loader on a
+      // phone), the hero still animates in.
+      const arrivalFallback = window.setTimeout(startHeroIntro, 10000);
+      removeArrivalListener = () => {
+        window.clearTimeout(arrivalFallback);
         window.removeEventListener(ARRIVAL_COMPLETE_EVENT, onArrivalComplete);
+      };
     } else {
       startHeroIntro();
     }

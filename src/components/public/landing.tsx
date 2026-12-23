@@ -30,6 +30,7 @@ import {
 } from "@/lib/motionTokens";
 import { Arrival } from "./arrival";
 import { CelestialDial } from "./celestial-dial";
+import { Companion } from "./companion";
 import {
   faqs,
   keepers,
@@ -143,9 +144,17 @@ function Header({
   showRegister: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const { fastDuration, normalDuration } = useAdaptedDurations(lowEnd);
+
+  useEffect(() => {
+    const onScroll = () => setCollapsed(window.scrollY > 90);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -176,6 +185,8 @@ function Header({
   return (
     <motion.header
       className="site-header"
+      data-collapsed={collapsed}
+      data-menu-open={expanded}
       initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -379,10 +390,26 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
             priority
             unoptimized
           />
-          <div className="bridge-fog" />
+          <div className="bridge-weather bridge-weather--sky">
+            <span className="bridge-clouds" />
+            <span className="bridge-clouds bridge-clouds--far" />
+            <span className="bridge-lightning" />
+            <span className="bridge-flash" />
+          </div>
+          <div className="bridge-weather bridge-weather--valley">
+            <span className="bridge-mist" />
+            <span className="bridge-mist bridge-mist--far" />
+          </div>
         </div>
         <div className="bridge-shade" aria-hidden="true" />
         <div className="hero-content">
+          <motion.div
+            className="hero-companion"
+            style={{ opacity: titleOpacity }}
+            inert={!heroInteractive}
+          >
+            <Companion id="harry" className="companion--hero" />
+          </motion.div>
           <div className="hero-opening" inert={!heroInteractive}>
             <motion.div
               className="hero-title"
@@ -1338,6 +1365,7 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
           ))}
         </div>
 
+        <Companion id="hermione" className="companion--tracks" />
         <div className="chapter-horizon">
           <span>02 / Seven Magical Disciplines</span>
         </div>
@@ -1426,10 +1454,15 @@ function Timeline() {
               <i key={step.label} />
             ))}
             <span className="timeline-tip">
-              <span className="wand-art" />
+              <span className="hat-art" />
             </span>
           </div>
         </div>
+        <Companion
+          id="ron"
+          compactOnPhone
+          className="companion--stacked companion--timeline"
+        />
         <div className="chapter-horizon">
           <span>03 / The Enchanted Timeline</span>
           <span>InnoFusion 4.0</span>
@@ -1545,17 +1578,63 @@ function Rewards() {
 
 function ThemeMusic() {
   const audio = useRef<HTMLAudioElement>(null);
+  const pausedByUser = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const player = audio.current;
+    if (!player) return;
+    player.volume = 0.4;
+
+    let started = false;
+    let lastTry = 0;
+    const removeListeners = () => {
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
+      window.removeEventListener("touchstart", start);
+      window.removeEventListener("wheel", start);
+      window.removeEventListener("touchmove", start);
+      window.removeEventListener("scroll", start);
+    };
+    const start = () => {
+      if (started || pausedByUser.current) return;
+      const now = Date.now();
+      if (now - lastTry < 400) return;
+      lastTry = now;
+      setFailed(false);
+      void player
+        .play()
+        .then(() => {
+          started = true;
+          removeListeners();
+        })
+        .catch(() => {});
+    };
+
+    // Try immediately; browsers that block audible autoplay fall back to the
+    // first interaction.
+    start();
+    window.addEventListener("pointerdown", start);
+    window.addEventListener("keydown", start);
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("wheel", start, { passive: true });
+    window.addEventListener("touchmove", start, { passive: true });
+    window.addEventListener("scroll", start, { passive: true });
+
+    return removeListeners;
+  }, []);
 
   async function toggleMusic() {
     const player = audio.current;
     if (!player) return;
     if (!player.paused) {
+      pausedByUser.current = true;
       player.pause();
       return;
     }
 
+    pausedByUser.current = false;
     try {
       setFailed(false);
       await player.play();
@@ -1879,6 +1958,7 @@ function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
           <p className="spellbook-caption">
             Seek knowledge, and the answers shall reveal themselves.
           </p>
+          <Companion id="luna" className="companion--faq" />
         </div>
 
         <div className="faq-list">
@@ -1973,6 +2053,7 @@ function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
           </motion.a>
         </div>
       </div>
+      <Companion id="dumbledore" className="companion--sponsors" />
     </section>
   );
 }

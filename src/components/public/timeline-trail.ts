@@ -1,7 +1,7 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-// Both the drawn stroke and the wand tip use the SVG's arc length. Keep the
-// curve in CSS pixels so the ornaments stay circular at every aspect ratio.
+// Both the drawn stroke and the sorting-hat tip use the SVG's arc length. Keep
+// the curve in CSS pixels so the ornaments stay circular at every aspect ratio.
 export function traceTimeline(root: HTMLElement, horizontal: boolean) {
   const trail = root.querySelector<HTMLElement>(".timeline-trail");
   const path = trail?.querySelector<SVGPathElement>(".enchanted-path");
@@ -52,7 +52,7 @@ export function traceTimeline(root: HTMLElement, horizontal: boolean) {
     if (!path || !tip || !length) return;
     const { x, y } = path.getPointAtLength(length * progress);
     path.style.strokeDashoffset = String(1 - progress);
-    tip.style.transform = `translate3d(${x}px,${y}px,0) rotate(${horizontal ? -66 + 15 * Math.sin(progress * 4 * Math.PI) : -123}deg)`;
+    tip.style.transform = `translate3d(${x}px,${y}px,0)`;
     points.forEach((point, i) => {
       point.classList.toggle("is-lit", (horizontal ? x : y) >= stops[i] - 1);
     });

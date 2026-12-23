@@ -36,6 +36,25 @@ export function Arrival() {
     let disposed = false;
     let landing: ReturnType<typeof animate> | undefined;
     let hold = 0;
+    const call = new Audio("/innofusion/loader/eagle-call.mp3");
+    call.preload = "auto";
+    call.volume = 0.55;
+    let callStarted = false;
+    let callTriggered = false;
+    const playCall = () => {
+      if (callStarted) return;
+      void call
+        .play()
+        .then(() => {
+          callStarted = true;
+          window.removeEventListener("pointerdown", playCall);
+          window.removeEventListener("keydown", playCall);
+        })
+        .catch(() => {});
+    };
+    // Autoplay may be blocked until the visitor interacts; retry on the first gesture.
+    window.addEventListener("pointerdown", playCall);
+    window.addEventListener("keydown", playCall);
     const update = () => {
       const value = Math.floor(clock.progress);
       if (number.current) number.current.value = `${value}%`;
@@ -47,6 +66,10 @@ export function Arrival() {
         bar.current.setAttribute("aria-valuenow", String(value));
       }
       renderer?.draw(reduced ? 100 : clock.progress);
+      if (!callTriggered && clock.progress >= 45) {
+        callTriggered = true;
+        playCall();
+      }
     };
     const finish = () => {
       if (disposed || landing) return;
@@ -70,6 +93,11 @@ export function Arrival() {
       onUpdate: update,
       onComplete: finish,
     });
+    // If the 3D asset stalls the main thread, never let the intro hold the
+    // landing page hostage: fade out and announce completion anyway.
+    const watchdog = window.setTimeout(() => {
+      if (!disposed) setLeaving(true);
+    }, 9000);
     // Start after the model and font are ready; a failed asset cannot trap the page.
     const assetTimeout = window.setTimeout(() => flight.play(), 2500);
     createFlight(canvas.current, perch.current)
@@ -96,9 +124,13 @@ export function Arrival() {
       disposed = true;
       flight.cancel();
       clearTimeout(assetTimeout);
+      clearTimeout(watchdog);
       renderer?.dispose();
       landing?.cancel();
       clearTimeout(hold);
+      call.pause();
+      window.removeEventListener("pointerdown", playCall);
+      window.removeEventListener("keydown", playCall);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [visible]);
