@@ -6,19 +6,20 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import {
   AnimatePresence,
-  motion,
   MotionConfig,
+  motion,
   useMotionValue,
   useMotionValueEvent,
   useScroll,
+  useTransform,
 } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -29,7 +30,8 @@ import {
   motionTokens,
 } from "@/lib/motionTokens";
 import { Arrival } from "./arrival";
-import { WandCursor } from "./wand-cursor";
+import { CelestialDial } from "./celestial-dial";
+import { Companion } from "./companion";
 import {
   faqs,
   keepers,
@@ -40,6 +42,8 @@ import {
   socialLinks,
   tracks,
 } from "./landing-content";
+import { stageChapters } from "./story-motion";
+import { WandCursor } from "./wand-cursor";
 
 const figmaAsset = "/innofusion/figma";
 const atmosphereAsset = "/innofusion/atmosphere";
@@ -141,27 +145,17 @@ function Header({
   showRegister: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const desktopNav = useRef<HTMLElement>(null);
   const { fastDuration, normalDuration } = useAdaptedDurations(lowEnd);
 
-  useLayoutEffect(() => {
-    const nav = desktopNav.current;
-    if (!nav) return;
-    const link = nav.querySelector<HTMLElement>(`a[href="#${active}"]`);
-    if (!link) return;
-
-    function syncIndicator(menu: HTMLElement, item: HTMLElement) {
-      const center = item.offsetLeft + item.offsetWidth / 2;
-      menu.style.setProperty("--indicator-x", `${center}px`);
-    }
-    syncIndicator(nav, link);
-    const observer = new ResizeObserver(() => syncIndicator(nav, link));
-    observer.observe(nav);
-    observer.observe(link);
-    return () => observer.disconnect();
-  }, [active]);
+  useEffect(() => {
+    const onScroll = () => setCollapsed(window.scrollY > 90);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -171,13 +165,29 @@ function Header({
       setExpanded(false);
       toggle.current?.focus();
     };
+    const dismissOutside = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        !navRef.current?.contains(event.target) &&
+        !toggle.current?.contains(event.target)
+      )
+        setExpanded(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
   }, [expanded]);
 
   return (
     <motion.header
       className="site-header"
+      data-collapsed={collapsed}
+      data-menu-open={expanded}
       initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -190,9 +200,8 @@ function Header({
         <nav
           className="desktop-nav"
           aria-label="Main navigation"
-          ref={desktopNav}
+          inert={collapsed}
         >
-          <span className="desktop-nav-indicator" aria-hidden="true" />
           {navigation.map(([id, label]) => {
             const isActive = active === id;
             return (
@@ -201,12 +210,15 @@ function Header({
                 href={`#${id}`}
                 key={id}
               >
-                {label}
+                <span>{label}</span>
               </a>
             );
           })}
         </nav>
         <div className="header-cta-slot">
+          <Link className="header-sign-in" href="/sign-in">
+            Sign in
+          </Link>
           <AnimatePresence>
             {showRegister && (
               <motion.a
@@ -253,6 +265,7 @@ function Header({
             key="mobile-nav"
             className="mobile-nav"
             id="mobile-nav"
+            data-lenis-prevent
             aria-label="Mobile navigation"
             ref={navRef}
             initial={{ opacity: 0, y: -motionTokens.distance.sm }}
@@ -274,6 +287,9 @@ function Header({
                 <Arrow />
               </a>
             ))}
+            <Link href="/sign-in" onClick={() => setExpanded(false)}>
+              Sign in <Arrow />
+            </Link>
             <a
               className="button button--gold"
               href={registrationLink}
@@ -316,136 +332,52 @@ function Heading({
 
 function Hero({ lowEnd }: { lowEnd: boolean }) {
   const heroRef = useRef<HTMLElement>(null);
-  const [stageInteractive, setStageInteractive] = useState(true);
-  const [heroInteractive, setHeroInteractive] = useState(true);
-  const [footerInteractive, setFooterInteractive] = useState(true);
-  const [nextChapterInteractive, setNextChapterInteractive] = useState(false);
-  const [wallsInteractive, setWallsInteractive] = useState(false);
-
-  const skyY = useMotionValue(0);
-  const castleY = useMotionValue(0);
-  const valleyScrimOpacity = useMotionValue(0);
-  const titleOpacity = useMotionValue(1);
-  const titleY = useMotionValue(0);
-  const copyOpacity = useMotionValue(1);
-  const copyY = useMotionValue(0);
-  const footerOpacity = useMotionValue(1);
-  const footerY = useMotionValue(0);
-  const nextChapterOpacity = useMotionValue(0);
-  const nextChapterY = useMotionValue(28);
-  const wallsOpacity = useMotionValue(0);
-  const wallsY = useMotionValue(24);
-  const stageOpacity = useMotionValue(1);
-
   const { fastDuration } = useAdaptedDurations(lowEnd);
-
-  useEffect(() => {
-    const heroEl = heroRef.current;
-    if (!heroEl) return;
-
-    let rafId = 0;
-
-    const syncHeroProgress = () => {
-      rafId = 0;
-      const vh = window.innerHeight;
-      const scrollable = Math.max(1, heroEl.offsetHeight - vh);
-      const p = Math.min(
-        1,
-        Math.max(0, -heroEl.getBoundingClientRect().top / scrollable),
-      );
-
-      // Act 2 glides sky & castle gently up; Act 3 pans down past the castle walls to center the valley road & lake boat
-      const isCompact = window.innerWidth <= 760;
-      const riseEarly = rangeProgress(p, 0, 0.45);
-      const riseLate = rangeProgress(p, 0.46, 0.72);
-      const castleLiftEarly = vh * (isCompact ? 0.04 : 0.08);
-      const castleLiftLate = vh * (isCompact ? 0.22 : 0.46);
-      skyY.set(-24 * riseEarly - vh * 0.14 * riseLate);
-      castleY.set(-castleLiftEarly * riseEarly - castleLiftLate * riseLate);
-      valleyScrimOpacity.set(
-        Math.max(
-          0.55 * rangeProgress(p, 0.2, 0.36),
-          rangeProgress(p, 0.48, 0.68),
-        ),
-      );
-
-      // Stage 1 (p = 0 -> 0.20): Title, copy, buttons, tagline, and footer fade completely out
-      const titleFade = 1 - rangeProgress(p, 0.03, 0.19);
-      const copyFade = 1 - rangeProgress(p, 0.02, 0.18);
-      const footFade = 1 - rangeProgress(p, 0.03, 0.2);
-      titleOpacity.set(titleFade);
-      titleY.set(-30 * rangeProgress(p, 0, 0.19));
-      copyOpacity.set(copyFade);
-      copyY.set(-22 * rangeProgress(p, 0, 0.18));
-      footerOpacity.set(footFade);
-      footerY.set(14 * rangeProgress(p, 0, 0.2));
-
-      // Stage 2 (p = 0.24 -> 0.56): "Great ideas begin beyond the ordinary."
-      const nextIn = rangeProgress(p, 0.24, 0.35);
-      const nextOut = 1 - rangeProgress(p, 0.48, 0.57);
-      const nextFade = Math.min(nextIn, nextOut);
-      nextChapterOpacity.set(nextFade);
-      nextChapterY.set(26 * (1 - nextIn) - 18 * rangeProgress(p, 0.48, 0.57));
-
-      // Stage 3 (p = 0.60 -> 0.89): "Beyond the castle walls." over raised lake + boat panorama
-      const wallsIn = rangeProgress(p, 0.6, 0.72);
-      const wallsOut = 1 - rangeProgress(p, 0.8, 0.89);
-      const wallsFade = Math.min(wallsIn, wallsOut);
-      wallsOpacity.set(wallsFade);
-      wallsY.set(24 * (1 - wallsIn) - 14 * rangeProgress(p, 0.8, 0.89));
-
-      // Crossfade Hero stage smoothly out over the already-pinned empty Great Hall chamber
-      const stageFade = 1 - rangeProgress(p, 0.84, 0.96);
-      stageOpacity.set(stageFade);
-
-      const nextStage = stageFade > 0.08;
-      const nextHero = copyFade > 0.05 && nextStage;
-      const nextFooter = footFade > 0.05 && nextStage;
-      const nextChapter = nextFade > 0.12 && nextStage;
-      const nextWalls = wallsFade > 0.12 && nextStage;
-      setStageInteractive((prev) => (prev === nextStage ? prev : nextStage));
-      setHeroInteractive((prev) => (prev === nextHero ? prev : nextHero));
-      setFooterInteractive((prev) => (prev === nextFooter ? prev : nextFooter));
-      setNextChapterInteractive((prev) =>
-        prev === nextChapter ? prev : nextChapter,
-      );
-      setWallsInteractive((prev) => (prev === nextWalls ? prev : nextWalls));
-    };
-
-    const scheduleSync = () => {
-      if (rafId !== 0) return;
-      rafId = window.requestAnimationFrame(syncHeroProgress);
-    };
-
-    syncHeroProgress();
-    window.addEventListener("scroll", scheduleSync, { passive: true });
-    window.addEventListener("resize", scheduleSync);
-    const observer = new ResizeObserver(scheduleSync);
-    observer.observe(heroEl);
-
-    return () => {
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", scheduleSync);
-      window.removeEventListener("resize", scheduleSync);
-      observer.disconnect();
-    };
-  }, [
-    castleY,
-    copyOpacity,
-    copyY,
-    footerOpacity,
-    footerY,
-    nextChapterOpacity,
-    nextChapterY,
-    skyY,
-    stageOpacity,
-    titleOpacity,
-    titleY,
-    valleyScrimOpacity,
-    wallsOpacity,
-    wallsY,
-  ]);
-
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end end"],
+  });
+  const progress = useTransform(() => scrollYProgress.get());
+  const titleOpacity = useTransform(progress, [0.02, 0.17], [1, 0]);
+  const titleY = useTransform(progress, [0, 0.17], [0, 46]);
+  const copyOpacity = useTransform(progress, [0.04, 0.19], [1, 0]);
+  const copyY = useTransform(progress, [0, 0.19], [0, 28]);
+  const footerOpacity = useTransform(progress, [0, 0.12], [1, 0]);
+  const footerY = useTransform(progress, [0, 0.12], [0, 14]);
+  const nextChapterOpacity = useTransform(
+    progress,
+    [0.2, 0.31, 0.47, 0.57],
+    [0, 1, 1, 0],
+  );
+  const nextChapterY = useTransform(
+    progress,
+    [0.2, 0.31, 0.47, 0.57],
+    [32, 0, 0, -24],
+  );
+  const wallsOpacity = useTransform(
+    progress,
+    [0.57, 0.68, 0.78, 0.87],
+    [0, 1, 1, 0],
+  );
+  const wallsY = useTransform(progress, [0.57, 0.68], [30, 0]);
+  const stageOpacity = useTransform(progress, [0.82, 0.98], [1, 0]);
+  const [chapter, setChapter] = useState("home");
+  useMotionValueEvent(progress, "change", (p) => {
+    setChapter(
+      p < 0.18
+        ? "home"
+        : p >= 0.22 && p < 0.56
+          ? "next"
+          : p >= 0.59 && p < 0.86
+            ? "walls"
+            : "",
+    );
+  });
+  const heroInteractive = chapter === "home";
+  const footerInteractive = heroInteractive;
+  const nextChapterInteractive = chapter === "next";
+  const wallsInteractive = chapter === "walls";
+  const stageInteractive = chapter !== "";
   return (
     <section
       ref={heroRef}
@@ -460,134 +392,115 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
           pointerEvents: stageInteractive ? "auto" : "none",
         }}
       >
-        <motion.div
-          className="hero-sky"
-          aria-hidden="true"
-          style={{ y: skyY }}
-          initial={{ opacity: 0.72, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.15, ease: motionTokens.easing.smooth }}
-        >
+        <div className="bridge-view" aria-hidden="true">
           <Image
-            src={`${figmaAsset}/night-sky.png`}
-            width={1679}
-            height={937}
+            src="/innofusion/scenes/bridge.webp"
+            width={1672}
+            height={941}
             alt=""
             priority
+            unoptimized
           />
-        </motion.div>
-        <div className="hero-weather hero-weather--sky" aria-hidden="true">
-          <span className="hero-clouds" />
-          <span className="hero-clouds hero-clouds--far" />
-          <span className="hero-lightning" />
+          <div className="bridge-weather bridge-weather--sky">
+            <span className="bridge-clouds" />
+            <span className="bridge-clouds bridge-clouds--far" />
+            <span className="bridge-lightning" />
+            <span className="bridge-flash" />
+          </div>
+          <div className="bridge-weather bridge-weather--valley">
+            <span className="bridge-mist" />
+            <span className="bridge-mist bridge-mist--far" />
+          </div>
         </div>
-        <motion.div
-          className="hero-castle-wrap"
-          aria-hidden="true"
-          style={{ y: castleY }}
-          initial={{ opacity: 0.82, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.25, ease: motionTokens.easing.smooth }}
-        >
-          <Image
-            src={`${figmaAsset}/castle-valley.png`}
-            width={1186}
-            height={662}
-            alt=""
-            priority
-          />
-        </motion.div>
-        <div className="hero-weather hero-weather--valley" aria-hidden="true">
-          <span className="hero-mist" />
-          <span className="hero-mist hero-mist--far" />
-        </div>
-        <div className="hero-vignette-left" aria-hidden="true" />
-        <div className="hero-vignette-bottom" aria-hidden="true" />
-        <motion.div
-          className="hero-valley-scrim"
-          aria-hidden="true"
-          style={{ opacity: valleyScrimOpacity }}
-        />
-
+        <div className="bridge-shade" aria-hidden="true" />
         <div className="hero-content">
           <motion.div
-            className="hero-title"
-            style={{
-              opacity: titleOpacity,
-              y: titleY,
-            }}
+            className="hero-companion"
+            style={{ opacity: titleOpacity }}
+            inert={!heroInteractive}
           >
-            <p className="eyebrow eyebrow--lined" data-hero-eyebrow>
-              UEM Kolkata presents
-            </p>
-            <h1 id="home-title" data-hero-wordmark>
-              <Image
-                src={`${figmaAsset}/wordmark-gold.png`}
-                alt="InnoFusion 4.0"
-                width={866}
-                height={288}
-                priority
-              />
-            </h1>
+            <Companion id="harry" className="companion--hero" />
           </motion.div>
+          <div className="hero-opening" inert={!heroInteractive}>
+            <motion.div
+              className="hero-title"
+              style={{
+                opacity: titleOpacity,
+                y: titleY,
+              }}
+            >
+              <p className="eyebrow eyebrow--lined" data-hero-eyebrow>
+                UEM Kolkata presents
+              </p>
+              <h1 id="home-title" data-hero-wordmark>
+                <Image
+                  src={`${figmaAsset}/wordmark-gold.png`}
+                  alt="InnoFusion 4.0"
+                  width={866}
+                  height={288}
+                  priority
+                />
+              </h1>
+            </motion.div>
 
-          <motion.div
-            className="hero-copy"
-            style={{
-              opacity: copyOpacity,
-              y: copyY,
-              pointerEvents: heroInteractive ? "auto" : "none",
-            }}
-          >
-            <p className="hero-copy-desc" data-hero-desc>
-              30-hour India&apos;s premier Software + Hardware Hackathon where
-              brilliant minds come together to transform ambitious ideas into
-              meaningful innovations.
-            </p>
-            <div className="hero-actions">
-              <motion.a
-                className="button button--gold"
-                data-hero-cta
-                href={registrationLink}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                transition={{
-                  duration: fastDuration,
-                  ease: motionTokens.easing.sharp,
-                }}
-              >
-                Register <Arrow direction="out" />
-              </motion.a>
-              <motion.a
-                className="button button--quiet"
-                data-hero-cta
-                href="#about"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                transition={{
-                  duration: fastDuration,
-                  ease: motionTokens.easing.sharp,
-                }}
-              >
-                Explore the experience <Arrow />
-              </motion.a>
-            </div>
-          </motion.div>
+            <motion.div
+              className="hero-copy"
+              style={{
+                opacity: copyOpacity,
+                y: copyY,
+                pointerEvents: heroInteractive ? "auto" : "none",
+              }}
+            >
+              <p className="hero-copy-desc" data-hero-desc>
+                30-hour India&apos;s premier Software + Hardware Hackathon where
+                brilliant minds come together to transform ambitious ideas into
+                meaningful innovations.
+              </p>
+              <div className="hero-actions">
+                <motion.a
+                  className="button button--gold"
+                  data-hero-cta
+                  href={registrationLink}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{
+                    duration: fastDuration,
+                    ease: motionTokens.easing.sharp,
+                  }}
+                >
+                  Register <Arrow direction="out" />
+                </motion.a>
+                <motion.a
+                  className="button button--quiet"
+                  data-hero-cta
+                  href="#about"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{
+                    duration: fastDuration,
+                    ease: motionTokens.easing.sharp,
+                  }}
+                >
+                  Explore the experience <Arrow />
+                </motion.a>
+              </div>
+            </motion.div>
 
-          <motion.p
-            className="hero-tagline"
-            style={{
-              opacity: copyOpacity,
-              y: copyY,
-            }}
-          >
-            <span data-hero-tagline>
-              Clash with Codes, Conquer with Vision!~
-            </span>
-          </motion.p>
-
+            <motion.p
+              className="hero-tagline"
+              style={{
+                opacity: copyOpacity,
+                y: copyY,
+              }}
+            >
+              <span data-hero-tagline>
+                Clash with Codes, Conquer with Vision!~
+              </span>
+            </motion.p>
+          </div>
           <motion.div
             className="hero-next-chapter"
+            inert={!nextChapterInteractive}
             style={{
               opacity: nextChapterOpacity,
               y: nextChapterY,
@@ -616,6 +529,7 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
 
           <motion.div
             className="hero-walls-chapter"
+            inert={!wallsInteractive}
             style={{
               opacity: wallsOpacity,
               y: wallsY,
@@ -650,6 +564,7 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
 
           <motion.div
             className="hero-footer"
+            inert={!footerInteractive}
             style={{
               opacity: footerOpacity,
               y: footerY,
@@ -685,6 +600,24 @@ function Hero({ lowEnd }: { lowEnd: boolean }) {
     </section>
   );
 }
+
+// Positions and heights in the chamber, from near pillars to distant rafters.
+const candles = [
+  [5, 63, 25],
+  [11, 26, 15],
+  [17, 48, 10],
+  [22, 12, 8],
+  [27, 36, 12],
+  [33, 20, 6],
+  [39, 42, 5],
+  [61, 35, 6],
+  [68, 22, 8],
+  [74, 46, 11],
+  [80, 15, 9],
+  [86, 34, 16],
+  [90, 58, 12],
+  [96, 27, 24],
+];
 
 function GreatHall({ lowEnd }: { lowEnd: boolean }) {
   const hallRef = useRef<HTMLElement>(null);
@@ -835,12 +768,25 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
           >
             <Image
               className="hall-book-art hall-chamber-base"
-              src={`${figmaAsset}/great-hall-chamber.png`}
-              width={1264}
-              height={848}
+              src="/innofusion/scenes/hall.webp"
+              unoptimized
+              width={1672}
+              height={941}
               alt=""
             />
           </motion.div>
+          <div className="hall-candles">
+            {candles.map(([left, top, height]) => (
+              <span
+                key={left}
+                style={{
+                  left: `${left}%`,
+                  top: `${top}%`,
+                  height: `${height}%`,
+                }}
+              />
+            ))}
+          </div>
           <motion.div
             className="hall-book-layer"
             style={{
@@ -896,6 +842,7 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
 
         <motion.div
           className="hall-unfold"
+          inert={!unfoldInteractive}
           style={{
             opacity: unfoldOpacity,
             pointerEvents: unfoldInteractive ? "auto" : "none",
@@ -976,6 +923,7 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
 
         <motion.div
           className="chapter-horizon"
+          inert={!storyInteractive}
           style={{
             opacity: storyOpacity,
             pointerEvents: storyInteractive ? "auto" : "none",
@@ -1330,7 +1278,7 @@ function TrackBanner({ track }: { track: (typeof tracks)[number] }) {
         alt=""
         width={286}
         height={700}
-        sizes="(max-width: 360px) 42vw, 144px"
+        sizes="(max-width: 760px) 50px, 240px"
       />
     </span>
   );
@@ -1338,6 +1286,7 @@ function TrackBanner({ track }: { track: (typeof tracks)[number] }) {
 
 function Tracks({ lowEnd }: { lowEnd: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [preview, setPreview] = useState(0);
   const openButton = useRef<HTMLButtonElement | null>(null);
   const { fastDuration } = useAdaptedDurations(lowEnd);
   const close = () => {
@@ -1354,21 +1303,58 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
         className="disciplines"
         aria-labelledby="tracks-title"
       >
-        <Heading id="tracks-title" first="Seven Magical" accent="Disciplines">
-          Choose a banner to explore its challenges.
-        </Heading>
+        <div className="discipline-stage">
+          <Heading id="tracks-title" first="Seven Magical" accent="Disciplines">
+            Choose a banner to explore its challenges.
+          </Heading>
 
+          <div className="sorting-hat" aria-hidden="true" />
+          <div className="banner-gallery" aria-hidden="true">
+            {tracks.map((track, index) => {
+              const offset = index - preview;
+              const distance =
+                offset === tracks.length - 1
+                  ? -1
+                  : offset === 1 - tracks.length
+                    ? 1
+                    : offset;
+              return (
+                <motion.span
+                  className="gallery-pennant"
+                  key={track.title}
+                  initial={false}
+                  animate={{
+                    x: `${distance * 72}%`,
+                    scale: distance === 0 ? 1 : 0.74,
+                    y: distance === 0 ? 0 : 8,
+                    rotate: distance * 5,
+                    opacity:
+                      distance === 0 ? 1 : Math.abs(distance) === 1 ? 0.48 : 0,
+                  }}
+                  transition={{ type: "spring", stiffness: 135, damping: 23 }}
+                  style={{ zIndex: tracks.length - Math.abs(distance) }}
+                >
+                  <TrackBanner track={track} />
+                </motion.span>
+              );
+            })}
+          </div>
+        </div>
         <div className="track-grid">
           {tracks.map((track, index) => (
             <div className="track-slot" key={track.title}>
               <motion.button
                 className="track-card"
                 type="button"
-                whileHover={{ y: -4 }}
+                onHoverStart={() => setPreview(index)}
+                onFocus={() => setPreview(index)}
+                data-current={index === preview}
+                whileHover={{ x: 6 }}
                 whileTap={{ scale: 0.985 }}
                 transition={{ duration: fastDuration }}
                 aria-haspopup="dialog"
                 onClick={(event) => {
+                  setPreview(index);
                   openButton.current = event.currentTarget;
                   setSelected(index);
                 }}
@@ -1383,11 +1369,13 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
                 >
                   {track.title}
                 </span>
+                <Arrow direction="out" />
               </motion.button>
             </div>
           ))}
         </div>
 
+        <Companion id="hermione" className="companion--tracks" />
         <div className="chapter-horizon">
           <span>02 / Seven Magical Disciplines</span>
         </div>
@@ -1402,411 +1390,92 @@ function Tracks({ lowEnd }: { lowEnd: boolean }) {
   );
 }
 
-type Milestone = (typeof milestones)[number];
-
-type CurvePoint = {
-  x: number;
-  y: number;
-};
-
-type TimelineGeometry = {
-  width: number;
-  height: number;
-  checkpoints: CurvePoint[];
-  pathD: string;
-};
-
-function buildCurvedTimelinePath(
-  axisX: number,
-  height: number,
-  checkpoints: CurvePoint[],
-): string {
-  if (checkpoints.length === 0) return "";
-  const first = checkpoints[0];
-  const last = checkpoints[checkpoints.length - 1];
-  const startY = Math.max(0, first.y - 115);
-  const endY = Math.min(height, last.y + 115);
-
-  const segments: string[] = [`M ${axisX.toFixed(1)} ${startY.toFixed(1)}`];
-
-  let prevX = axisX;
-  let prevY = startY;
-  for (const pt of checkpoints) {
-    const midY = (prevY + pt.y) / 2;
-    segments.push(
-      `C ${prevX.toFixed(1)} ${midY.toFixed(1)}, ${pt.x.toFixed(1)} ${midY.toFixed(1)}, ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`,
-    );
-    prevX = pt.x;
-    prevY = pt.y;
-  }
-
-  const tailMidY = (prevY + endY) / 2;
-  segments.push(
-    `C ${prevX.toFixed(1)} ${tailMidY.toFixed(1)}, ${axisX.toFixed(1)} ${tailMidY.toFixed(1)}, ${axisX.toFixed(1)} ${endY.toFixed(1)}`,
-  );
-
-  return segments.join(" ");
-}
-
-function createTimelineGeometry(
-  width: number,
-  height: number,
-  centersY: number[],
-  compact: boolean,
-): TimelineGeometry {
-  const safeWidth = Math.max(compact ? 64 : 320, width);
-  const safeHeight = Math.max(900, height);
-  const axisX = compact ? 26 : safeWidth / 2;
-  const amplitude = compact
-    ? 10
-    : Math.min(82, Math.max(46, safeWidth * 0.068));
-
-  const checkpoints: CurvePoint[] = milestones.map((step, index) => ({
-    x: compact
-      ? index % 2 === 0
-        ? axisX - amplitude
-        : axisX + amplitude
-      : step.side === "left"
-        ? axisX - amplitude
-        : axisX + amplitude,
-    y: centersY[index] ?? 150 + index * 320,
-  }));
-
-  return {
-    width: safeWidth,
-    height: safeHeight,
-    checkpoints,
-    pathD: buildCurvedTimelinePath(axisX, safeHeight, checkpoints),
-  };
-}
-
-const DEFAULT_TIMELINE_GEOMETRY: TimelineGeometry = createTimelineGeometry(
-  1160,
-  1580,
-  [150, 475, 800, 1125, 1450],
-  false,
-);
-
-function findCheckpointLength(
-  path: SVGPathElement,
-  totalLength: number,
-  target: CurvePoint,
-): number {
-  const samples = 240;
-  let bestLength = 0;
-  let bestDistSq = Number.POSITIVE_INFINITY;
-
-  for (let s = 0; s <= samples; s += 1) {
-    const len = (s / samples) * totalLength;
-    const pt = path.getPointAtLength(len);
-    const dx = pt.x - target.x;
-    const dy = pt.y - target.y;
-    const distSq = dx * dx + dy * dy;
-    if (distSq < bestDistSq) {
-      bestDistSq = distSq;
-      bestLength = len;
-    }
-  }
-
-  const windowSpan = totalLength / samples;
-  const refineStart = Math.max(0, bestLength - windowSpan);
-  const refineEnd = Math.min(totalLength, bestLength + windowSpan);
-  for (let len = refineStart; len <= refineEnd; len += 0.5) {
-    const pt = path.getPointAtLength(len);
-    const dx = pt.x - target.x;
-    const dy = pt.y - target.y;
-    const distSq = dx * dx + dy * dy;
-    if (distSq < bestDistSq) {
-      bestDistSq = distSq;
-      bestLength = len;
-    }
-  }
-
-  return bestLength;
-}
-
-function TimelineMilestone({
-  step,
-  itemRef,
-}: {
-  step: Milestone;
-  itemRef: (node: HTMLLIElement | null) => void;
-}) {
-  return (
-    <li ref={itemRef} className={`timeline-item timeline-item--${step.side}`}>
-      <div className="timeline-card">
-        <p className="eyebrow">{step.label}</p>
-        <h3>{step.title}</h3>
-        <p className="eyebrow">{step.dateAndTime}</p>
-        <p className="timeline-desc">{step.description}</p>
-      </div>
-      <div className="timeline-corridor" aria-hidden="true" />
-      {step.artifact && (
-        <Image
-          className="timeline-artifact"
-          src={`${atmosphereAsset}/${step.artifact.file}`}
-          width={step.artifact.width}
-          height={step.artifact.height}
-          alt=""
-          sizes="(max-width: 760px) 175px, 240px"
-        />
-      )}
-    </li>
-  );
-}
-
 function Timeline() {
-  const journeyRef = useRef<HTMLDivElement>(null);
-  const pathRef = useRef<SVGPathElement>(null);
-  const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
-  const checkpointLengthsRef = useRef<number[]>([0, 0, 0, 0, 0]);
-  const totalLengthRef = useRef(0);
-
-  const [geometry, setGeometry] = useState<TimelineGeometry>(
-    DEFAULT_TIMELINE_GEOMETRY,
-  );
-  const [trailTotal, setTrailTotal] = useState(1900);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const [maxRevealedIndex, setMaxRevealedIndex] = useState(-1);
-
-  const { scrollYProgress } = useScroll({
-    target: journeyRef,
-    offset: ["start 72%", "end 68%"],
-  });
-
-  const particleX = useMotionValue(
-    DEFAULT_TIMELINE_GEOMETRY.checkpoints[0]?.x ?? 506,
-  );
-  const particleY = useMotionValue(
-    DEFAULT_TIMELINE_GEOMETRY.checkpoints[0]?.y ?? 150,
-  );
-  const trailOffset = useMotionValue(1900);
-
-  // Measure DOM row centers and build exact SVG curve geometry across desktop, tablet, and mobile.
-  useEffect(() => {
-    const journeyEl = journeyRef.current;
-    if (!journeyEl) return;
-
-    const measure = () => {
-      const rect = journeyEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const compact = window.innerWidth <= 960;
-      const centersY = milestones.map((_, idx) => {
-        const itemEl = itemRefs.current[idx];
-        if (!itemEl) return 150 + idx * 320;
-        return itemEl.offsetTop + itemEl.offsetHeight / 2;
-      });
-
-      const next = createTimelineGeometry(
-        rect.width,
-        rect.height,
-        centersY,
-        compact,
-      );
-      setGeometry((prev) =>
-        prev.pathD === next.pathD &&
-        prev.width === next.width &&
-        prev.height === next.height
-          ? prev
-          : next,
-      );
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(journeyEl);
-    for (const itemEl of itemRefs.current) {
-      if (itemEl) observer.observe(itemEl);
-    }
-    window.addEventListener("resize", measure);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-
-  // Recalculate SVG path arc lengths and sync particle/checkpoints whenever geometry updates.
-  useEffect(() => {
-    const pathEl = pathRef.current;
-    if (!pathEl) return;
-
-    const totalLen = pathEl.getTotalLength();
-    if (totalLen <= 0) return;
-
-    totalLengthRef.current = totalLen;
-    setTrailTotal(totalLen);
-
-    checkpointLengthsRef.current = geometry.checkpoints.map((pt) =>
-      findCheckpointLength(pathEl, totalLen, pt),
-    );
-
-    const progress = Math.min(1, Math.max(0, scrollYProgress.get()));
-    const curLen = progress * totalLen;
-    const pt = pathEl.getPointAtLength(curLen);
-    particleX.set(pt.x);
-    particleY.set(pt.y);
-    trailOffset.set(Math.max(0, totalLen - curLen));
-
-    let reached = -1;
-    checkpointLengthsRef.current.forEach((len, idx) => {
-      if (curLen >= len - 14) reached = idx;
-    });
-    setActiveIndex(reached);
-    if (reached >= 0) {
-      setMaxRevealedIndex((prev) => Math.max(prev, reached));
-    }
-  }, [geometry, particleX, particleY, scrollYProgress, trailOffset]);
-
-  // Synchronize particle coordinates & illuminated trail 1:1 with scroll progress in both directions.
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const pathEl = pathRef.current;
-    const totalLen = totalLengthRef.current;
-    if (!pathEl || totalLen <= 0) return;
-
-    const progress = Math.min(1, Math.max(0, latest));
-    const curLen = progress * totalLen;
-    const pt = pathEl.getPointAtLength(curLen);
-
-    particleX.set(pt.x);
-    particleY.set(pt.y);
-    trailOffset.set(Math.max(0, totalLen - curLen));
-
-    let reached = -1;
-    checkpointLengthsRef.current.forEach((len, idx) => {
-      if (curLen >= len - 14) reached = idx;
-    });
-    setActiveIndex(reached);
-    if (reached >= 0) {
-      setMaxRevealedIndex((prev) => Math.max(prev, reached));
-    }
-  });
-
   return (
     <section
       id="timeline"
       className="timeline-section"
       aria-labelledby="timeline-title"
     >
-      <Heading
-        id="timeline-title"
-        eyebrow="03 / The journey begins"
-        first="The Enchanted"
-        accent="Timeline"
-      >
-        Every great journey has a beginning. Follow the path to innovation.
-      </Heading>
-      <p className="timeline-submeta" style={{ textAlign: "center" }}>
-        Scroll to guide the spark along the path
-      </p>
-
-      <div className="timeline-journey" ref={journeyRef}>
-        <svg
-          className="timeline-svg"
-          viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-          width={geometry.width}
-          height={geometry.height}
-          fill="none"
-          aria-hidden="true"
+      <div className="timeline-stage">
+        <Heading
+          id="timeline-title"
+          eyebrow="03 / The journey begins"
+          first="The Enchanted"
+          accent="Timeline"
         >
-          <defs>
-            <radialGradient
-              id="timeline-particle-glow"
-              cx="50%"
-              cy="50%"
-              r="50%"
-            >
-              <stop offset="0%" stopColor="#FFF0CA" stopOpacity="0.95" />
-              <stop offset="32%" stopColor="#D7B77D" stopOpacity="0.55" />
-              <stop offset="100%" stopColor="#C2A16E" stopOpacity="0" />
-            </radialGradient>
-          </defs>
+          Every great journey has a beginning. Follow the path to innovation.
+        </Heading>
+        <p className="timeline-submeta" style={{ textAlign: "center" }}>
+          Scroll to guide the spark along the path
+        </p>
 
-          <path
-            d={geometry.pathD}
-            stroke="#A397B9"
-            strokeOpacity="0.28"
-            strokeWidth="1.25"
-            strokeLinecap="round"
-          />
-
-          <motion.path
-            ref={pathRef}
-            d={geometry.pathD}
-            stroke="#C2A16E"
-            strokeOpacity="0.9"
-            strokeWidth="1.65"
-            strokeLinecap="round"
-            strokeDasharray={trailTotal}
-            style={{ strokeDashoffset: trailOffset }}
-          />
-
-          {geometry.checkpoints.map((pt, index) => {
-            const isReached = index <= activeIndex;
-            const isRevealed = index <= maxRevealedIndex;
-            const isCurrent = index === activeIndex;
-            return (
-              <g key={milestones[index]?.label ?? index}>
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={isCurrent ? 14 : isReached ? 10.5 : 8}
-                  fill="#090616"
-                  stroke={isReached || isRevealed ? "#C2A16E" : "#8F7FA7"}
-                  strokeOpacity={isCurrent ? 0.95 : isReached ? 0.72 : 0.4}
-                  strokeWidth={isCurrent ? 1.5 : 1}
-                />
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={isCurrent ? 4.5 : isReached ? 3.5 : 2.8}
-                  fill={isReached || isRevealed ? "#E2C38E" : "#A397B9"}
-                  fillOpacity={isReached || isRevealed ? 1 : 0.55}
-                />
-              </g>
-            );
-          })}
-
-          <motion.circle
-            cx={particleX}
-            cy={particleY}
-            r={22}
-            fill="url(#timeline-particle-glow)"
-          />
-          <motion.circle
-            cx={particleX}
-            cy={particleY}
-            r={7.5}
-            fill="#E2C38E"
-            fillOpacity="0.45"
-          />
-          <motion.circle
-            cx={particleX}
-            cy={particleY}
-            r={4.2}
-            fill="#FFF2D1"
-            stroke="#C2A16E"
-            strokeWidth="1.2"
-          />
-        </svg>
-
-        <ol className="timeline-list">
-          {milestones.map((step, index) => (
-            <TimelineMilestone
-              key={step.label}
-              step={step}
-              itemRef={(node) => {
-                itemRefs.current[index] = node;
-              }}
-            />
-          ))}
-        </ol>
-      </div>
-
-      <div className="chapter-horizon">
-        <span>03 / The Enchanted Timeline</span>
-        <span>InnoFusion 4.0</span>
+        <div className="timeline-route">
+          <div className="timeline-journey">
+            <ol className="timeline-list">
+              {milestones.map((step, index) => (
+                <li key={step.label} className="timeline-item">
+                  <div className="timeline-illustration" aria-hidden="true">
+                    <CelestialDial />
+                    {step.artifact ? (
+                      <Image
+                        className="timeline-artifact"
+                        src={`${atmosphereAsset}/${step.artifact.file}`}
+                        width={step.artifact.width}
+                        height={step.artifact.height}
+                        alt=""
+                      />
+                    ) : (
+                      <Image
+                        className="timeline-artifact"
+                        src={
+                          index === 1
+                            ? `${figmaAsset}/great-hall-spellbook.png`
+                            : `${figmaAsset}/footer-quill.png`
+                        }
+                        width={320}
+                        height={280}
+                        alt=""
+                      />
+                    )}
+                  </div>
+                  <div className="timeline-card">
+                    <p className="eyebrow">{step.label}</p>
+                    <h3>{step.title}</h3>
+                    <p className="eyebrow">{step.dateAndTime}</p>
+                    <p className="timeline-desc">{step.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="timeline-trail" aria-hidden="true">
+            <svg width="100%" height="100%" fill="none" aria-hidden="true">
+              <path stroke="var(--gold)" strokeDasharray="2 5" />
+              <path
+                className="enchanted-path"
+                pathLength="1"
+                stroke="var(--gold-light)"
+                strokeWidth="1.7"
+                strokeDasharray="1"
+              />
+            </svg>
+            {milestones.map((step) => (
+              <i key={step.label} />
+            ))}
+            <span className="timeline-tip">
+              <span className="hat-art" />
+            </span>
+          </div>
+        </div>
+        <Companion
+          id="ron"
+          className="companion--stacked companion--timeline"
+        />
+        <div className="chapter-horizon">
+          <span>03 / The Enchanted Timeline</span>
+          <span>InnoFusion 4.0</span>
+        </div>
       </div>
     </section>
   );
@@ -1907,6 +1576,15 @@ function Rewards() {
             </button>
           );
         })}
+        <div className="owl-delivery" aria-hidden="true">
+          <span className="owl-letter" />
+          <span className="owl-flight" />
+          <span className="owl-feathers">
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
       </div>
     </section>
   );
@@ -1914,17 +1592,68 @@ function Rewards() {
 
 function ThemeMusic() {
   const audio = useRef<HTMLAudioElement>(null);
+  const pausedByUser = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const player = audio.current;
+    if (!player) return;
+    player.volume = 0.4;
+
+    let started = false;
+    let lastTry = 0;
+    const removeListeners = () => {
+      window.removeEventListener("pointerdown", start);
+      window.removeEventListener("keydown", start);
+      window.removeEventListener("touchstart", start);
+      window.removeEventListener("wheel", start);
+      window.removeEventListener("touchmove", start);
+      window.removeEventListener("scroll", start);
+    };
+    const start = (event?: Event) => {
+      if (started || pausedByUser.current) return;
+      if (
+        event?.target instanceof Element &&
+        event.target.closest(".theme-music")
+      )
+        return;
+      const now = Date.now();
+      if (now - lastTry < 400) return;
+      lastTry = now;
+      setFailed(false);
+      void player
+        .play()
+        .then(() => {
+          started = true;
+          removeListeners();
+        })
+        .catch(() => {});
+    };
+
+    // Try immediately; browsers that block audible autoplay fall back to the
+    // first interaction.
+    start();
+    window.addEventListener("pointerdown", start);
+    window.addEventListener("keydown", start);
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("wheel", start, { passive: true });
+    window.addEventListener("touchmove", start, { passive: true });
+    window.addEventListener("scroll", start, { passive: true });
+
+    return removeListeners;
+  }, []);
 
   async function toggleMusic() {
     const player = audio.current;
     if (!player) return;
     if (!player.paused) {
+      pausedByUser.current = true;
       player.pause();
       return;
     }
 
+    pausedByUser.current = false;
     try {
       setFailed(false);
       await player.play();
@@ -1988,66 +1717,32 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
     offset: ["start start", "end end"],
   });
 
-  const apertureWidth = useMotionValue("0%");
-  const seamOpacity = useMotionValue(1);
-  const cylShadowOpacity = useMotionValue(0);
-  const mapOverlayOpacity = useMotionValue(0);
-  const promptOpacity = useMotionValue(1);
-  const awaitOpacity = useMotionValue(0);
-  const destOpacity = useMotionValue(0);
-  const destY = useMotionValue(22);
-  const chamberFade = useMotionValue(1);
+  // Keep the seam, labels and rollers on one clock. A mix of native
+  // scroll timelines and JS layout updates can show two prompts at once.
+  const unfurl = useTransform(() => scrollYProgress.get());
+  const apertureWidth = useTransform(unfurl, [0.06, 0.52], ["0%", "100%"]);
+  const trailClip = useTransform(
+    unfurl,
+    [0.43, 0.61],
+    ["inset(0% 100% 0% 0%)", "inset(0% 0% 0% 0%)"],
+  );
+  const markerOpacity = useTransform(unfurl, [0.58, 0.64], [0, 1]);
+  const seamOpacity = useTransform(unfurl, [0.03, 0.11], [1, 0]);
+  const cylShadowOpacity = useTransform(unfurl, [0.06, 0.18], [0, 1]);
+  const mapOverlayOpacity = useTransform(unfurl, [0.43, 0.57], [0, 1]);
+  const promptOpacity = useTransform(unfurl, [0.03, 0.13], [1, 0]);
+  const awaitOpacity = useTransform(
+    unfurl,
+    [0.14, 0.24, 0.42, 0.52],
+    [0, 1, 1, 0],
+  );
+  const destOpacity = useTransform(unfurl, [0.52, 0.64], [0, 1]);
+  const destY = useTransform(unfurl, [0.52, 0.64], [22, 0]);
+  const chamberFade = useTransform(unfurl, [0.85, 1], [1, 0.72]);
 
-  const syncGroundsProgress = (raw: number) => {
-    const p = Math.min(1, Math.max(0, raw));
-    const openFrac = rangeProgress(p, 0.06, 0.52);
-    apertureWidth.set(`${(openFrac * 100).toFixed(2)}%`);
-    seamOpacity.set(1 - rangeProgress(p, 0.03, 0.11));
-    cylShadowOpacity.set(rangeProgress(p, 0.06, 0.18));
-    promptOpacity.set(1 - rangeProgress(p, 0.03, 0.13));
-
-    const awaitIn = rangeProgress(p, 0.14, 0.24);
-    const awaitOut = 1 - rangeProgress(p, 0.42, 0.52);
-    awaitOpacity.set(Math.min(awaitIn, awaitOut));
-
-    mapOverlayOpacity.set(rangeProgress(p, 0.48, 0.6));
-    const destIn = rangeProgress(p, 0.52, 0.64);
-    destOpacity.set(destIn);
-    destY.set((1 - destIn) * 22);
-    chamberFade.set(1 - rangeProgress(p, 0.85, 0.98));
-
-    const active = p >= 0.52 && p <= 0.88;
-    setDestInteractive((prev) => (prev === active ? prev : active));
-  };
-
-  useEffect(() => {
-    const p = Math.min(1, Math.max(0, scrollYProgress.get()));
-    apertureWidth.set(`${(rangeProgress(p, 0.06, 0.52) * 100).toFixed(2)}%`);
-    seamOpacity.set(1 - rangeProgress(p, 0.03, 0.11));
-    cylShadowOpacity.set(rangeProgress(p, 0.06, 0.18));
-    promptOpacity.set(1 - rangeProgress(p, 0.03, 0.13));
-    awaitOpacity.set(
-      Math.min(rangeProgress(p, 0.14, 0.24), 1 - rangeProgress(p, 0.42, 0.52)),
-    );
-    mapOverlayOpacity.set(rangeProgress(p, 0.48, 0.6));
-    const destIn = rangeProgress(p, 0.52, 0.64);
-    destOpacity.set(destIn);
-    destY.set((1 - destIn) * 22);
-    chamberFade.set(1 - rangeProgress(p, 0.85, 0.98));
-  }, [
-    apertureWidth,
-    awaitOpacity,
-    chamberFade,
-    cylShadowOpacity,
-    destOpacity,
-    destY,
-    mapOverlayOpacity,
-    promptOpacity,
-    scrollYProgress,
-    seamOpacity,
-  ]);
-
-  useMotionValueEvent(scrollYProgress, "change", syncGroundsProgress);
+  useMotionValueEvent(scrollYProgress, "change", (progress) => {
+    setDestInteractive(progress >= 0.52 && progress <= 0.88);
+  });
 
   const { fastDuration } = useAdaptedDurations(lowEnd);
 
@@ -2110,16 +1805,22 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
                 className="grounds-map-overlay"
                 style={{ opacity: mapOverlayOpacity }}
               >
-                <Image
-                  className="grounds-trail"
-                  src={`${figmaAsset}/grounds-trail.svg`}
-                  width={394}
-                  height={147}
-                  unoptimized
-                  alt=""
-                  aria-hidden="true"
-                />
+                <motion.div
+                  style={{ clipPath: trailClip }}
+                  className="grounds-route"
+                >
+                  <Image
+                    className="grounds-trail"
+                    src={`${figmaAsset}/grounds-trail.svg`}
+                    width={394}
+                    height={147}
+                    unoptimized
+                    alt=""
+                    aria-hidden="true"
+                  />
+                </motion.div>
                 <motion.span
+                  style={{ opacity: markerOpacity }}
                   className="grounds-marker"
                   aria-hidden="true"
                   animate={{ scale: [1, 1.1, 1] }}
@@ -2188,6 +1889,7 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
 
           <motion.div
             className="destination-card"
+            inert={!destInteractive}
             style={{
               opacity: destOpacity,
               y: destY,
@@ -2270,10 +1972,12 @@ function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
               alt="Ancient spellbook and golden quill"
             />
           </motion.div>
+          <div className="winged-key" aria-hidden="true" />
           <p className="eyebrow">The Ancient Archives</p>
           <p className="spellbook-caption">
             Seek knowledge, and the answers shall reveal themselves.
           </p>
+          <Companion id="luna" className="companion--faq" />
         </div>
 
         <div className="faq-list">
@@ -2337,11 +2041,10 @@ function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
   );
 }
 
-function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
-  const { fastDuration } = useAdaptedDurations(lowEnd);
-
+function SponsorsAndRegistration() {
   return (
     <section className="sponsors-band" aria-label="Sponsors and Registration">
+      <div className="castle-return" aria-hidden="true" />
       <div className="sponsors-grid">
         <div id="sponsors" className="sponsors-panel">
           <p className="eyebrow">Allied Guilds</p>
@@ -2353,27 +2056,19 @@ function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
           <p className="eyebrow">InnoFusion 4.0 · UEM Kolkata</p>
           <h2>Registration</h2>
           <div className="registration-actions">
-            <a href="/sign-up" className="button button--gold">
+            <Link href="/sign-up" className="button button--gold">
               Create an account <Arrow />
-            </a>
-            <a href="/sign-in" className="button button--quiet">
+            </Link>
+            <Link href="/sign-in" className="button button--quiet">
               Sign in <Arrow />
-            </a>
+            </Link>
           </div>
-          <motion.a
-            className="button button--quiet"
-            href="/domains"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{
-              duration: fastDuration,
-              ease: motionTokens.easing.sharp,
-            }}
-          >
-            Explore the tracks <Arrow />
-          </motion.a>
+          <Link className="registration-challenges" href="/domains">
+            Browse challenges <Arrow />
+          </Link>
         </div>
       </div>
+      <Companion id="dumbledore" className="companion--sponsors" />
     </section>
   );
 }
@@ -2621,6 +2316,21 @@ export function Landing() {
           };
         },
       );
+      const container = root.current;
+      if (container) {
+        mm.add(
+          {
+            full: "(min-width: 761px) and (min-height: 681px)",
+            compact: "(max-width: 760px)",
+            animate: "(prefers-reduced-motion: no-preference)",
+          },
+          (context) => {
+            if (context.conditions?.animate)
+              return stageChapters(container, Boolean(context.conditions.full));
+          },
+          container,
+        );
+      }
       ScrollTrigger.refresh();
       return () => {
         mm.revert();
@@ -2630,10 +2340,24 @@ export function Landing() {
   );
 
   return (
-    <MotionConfig reducedMotion="never">
+    <MotionConfig reducedMotion="user">
       <div ref={root} className="landing">
-        <div className="site-castle" aria-hidden="true" />
         <WandCursor landing={root} />
+        <Image
+          className="story-quill"
+          src={`${figmaAsset}/footer-quill.png`}
+          alt=""
+          width={1376}
+          height={768}
+          sizes="200px"
+          aria-hidden="true"
+        />
+        <canvas
+          className="story-spark"
+          tabIndex={-1}
+          aria-hidden="true"
+          hidden
+        />
         <motion.div
           className="chronicle-progress"
           aria-hidden="true"
@@ -2656,7 +2380,7 @@ export function Landing() {
           <Rewards />
           <Grounds lowEnd={lowEnd} />
           <KnowledgeChamber lowEnd={lowEnd} />
-          <SponsorsAndRegistration lowEnd={lowEnd} />
+          <SponsorsAndRegistration />
         </main>
         <GreatHallArchives />
         <ThemeMusic />

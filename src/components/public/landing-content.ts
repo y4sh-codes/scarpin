@@ -314,7 +314,7 @@ export const faqs = [
   {
     question: "How do I register for the event?",
     answer:
-      "Registration opens soon right here on the InnoFusion 4.0 portal. Keep an eye on the Registration section and our social channels for the official launch.",
+      "Create an account in the Registration section. Once you’re signed in, you can create a team or join one with an invitation.",
   },
   {
     question: "Is participation individual or team-based?",
@@ -387,3 +387,44 @@ export const previousChapters = [
   { label: "InnoFusion 2.0 — 2025", href: "https://v2.innofusion.tech/" },
   { label: "InnoFusion 3.0 - 2026", href: "https://www.innofusion.tech/" },
 ] as const;
+
+export const companions = {
+  harry: {
+    name: "Harry",
+    portrait: "/innofusion/companions/harry.webp",
+    line: "Pick your path, then register for the adventure.",
+    side: "left",
+  },
+  hermione: {
+    name: "Hermione",
+    portrait: "/innofusion/companions/hermione.webp",
+    line: "Choose a discipline to unroll its scroll.",
+    side: "left",
+  },
+  ron: {
+    name: "Ron",
+    portrait: "/innofusion/companions/ron.webp",
+    line: "Keep scrolling; the path lights as you go.",
+    side: "right",
+  },
+  dumbledore: {
+    name: "Dumbledore",
+    portrait: "/innofusion/companions/dumbledore.webp",
+    line: "Ready to join? The gates are open.",
+    side: "right",
+  },
+  luna: {
+    name: "Luna",
+    portrait: "/innofusion/companions/luna.webp",
+    line: "Tap a question and the answer appears.",
+    side: "right",
+  },
+  snape: {
+    name: "Snape",
+    portrait: "/innofusion/companions/snape.webp",
+    line: "Read the fine print before you register.",
+    side: "right",
+  },
+} as const;
+
+export type CompanionId = keyof typeof companions;

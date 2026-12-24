@@ -13,10 +13,20 @@ export function PortalFrame({
 }) {
   return (
     <div className="portal-shell">
+      <a href="#portal-content" className="skip-link">
+        Skip to content
+      </a>
       <header className="portal-header">
         <Link href="/" className="portal-brand">
-          <Image src="/innofusion/mark.webp" width={34} height={34} alt="" />
-          InnoFusion <span>4.0</span>
+          <Image
+            src="/innofusion/figma/if-logo.png"
+            width={40}
+            height={40}
+            alt=""
+          />
+          <span>
+            InnoFusion <b>4.0</b>
+          </span>
         </Link>
         <nav aria-label="Main navigation">
           <Link href="/domains">Challenges</Link>

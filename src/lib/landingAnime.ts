@@ -2,7 +2,6 @@ import {
   createScope,
   createTimeline,
   cubicBezier,
-  spring,
   stagger,
   utils,
 } from "animejs";
@@ -16,7 +15,6 @@ export function initLandingAnime(
 ): () => void {
   if (prefersReducedMotion()) return () => {};
   const ease = cubicBezier(0.22, 1, 0.36, 1);
-  const popSpring = spring({ mass: 1.05, stiffness: 88, damping: 15 });
   const dur = (ms: number) => (lowEnd ? Math.min(ms, 300) : ms);
 
   const scope = createScope({ root }).add(() => {
@@ -97,8 +95,13 @@ export function initLandingAnime(
       window.addEventListener(ARRIVAL_COMPLETE_EVENT, onArrivalComplete, {
         once: true,
       });
-      removeArrivalListener = () =>
+      // Safety net: if the intro never announces (a stalled loader on a
+      // phone), the hero still animates in.
+      const arrivalFallback = window.setTimeout(startHeroIntro, 10000);
+      removeArrivalListener = () => {
+        window.clearTimeout(arrivalFallback);
         window.removeEventListener(ARRIVAL_COMPLETE_EVENT, onArrivalComplete);
+      };
     } else {
       startHeroIntro();
     }
@@ -171,45 +174,6 @@ export function initLandingAnime(
       );
     }
 
-    for (const { grid, item, distance, scale, duration, delay } of [
-      {
-        grid: ".track-grid",
-        item: ".track-slot",
-        distance: 54,
-        scale: 0.91,
-        duration: 900,
-        delay: 110,
-      },
-      {
-        grid: ".reward-grid",
-        item: ".reward-card",
-        distance: 56,
-        scale: 0.88,
-        duration: 940,
-        delay: 145,
-      },
-    ]) {
-      const container = root.querySelector(grid);
-      const items = container?.querySelectorAll(item);
-      if (!items?.length) continue;
-
-      observeOnce(
-        container,
-        () => utils.set(items, { opacity: 0, translateY: distance, scale }),
-        () => {
-          createTimeline().add(items, {
-            opacity: [0, 1],
-            translateY: [distance, 0],
-            scale: [scale, 1],
-            ease: popSpring,
-            duration: dur(duration),
-            delay: stagger(delay),
-          });
-        },
-        0.08,
-      );
-    }
-
     // Chapter 06: The Scrolls of Knowledge (floating tome + staggered FAQ parchment cascade)
     const knowledgeGrid = root.querySelector("#faq .knowledge-grid");
     if (knowledgeGrid) {
@@ -217,7 +181,7 @@ export function initLandingAnime(
       const faqItems = knowledgeGrid.querySelectorAll(".faq-item");
 
       observeOnce(
-        knowledgeGrid,
+        knowledgeGrid.closest("#faq") ?? knowledgeGrid,
         () => {
           if (spellbook) {
             utils.set(spellbook, {

@@ -1,13 +1,14 @@
 .portal-shell {
-  --portal-fill: #15121f;
-  --portal-accent: #e7c98f;
-  --portal-border: #342b41;
+  --portal-fill: var(--panel);
+  --portal-accent: var(--gold-light);
+  --portal-border: var(--line);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  color: #eee8f2;
+  color: var(--text);
   background:
-    radial-gradient(ellipse at top right, #21192b, transparent 48rem), #0e0c16;
+    radial-gradient(ellipse at 25% 0%, #241931 0%, transparent 46rem),
+    var(--ink);
 }
 .portal-header,
 .portal-footer {
@@ -21,27 +22,43 @@
 }
 .portal-brand,
 .portal-header nav,
-.portal-actions,
-.registration-actions {
+.portal-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.65rem 1rem;
 }
 .portal-brand {
-  font: 600 1.12rem var(--cinzel);
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 0.65rem;
+  font:
+    400 1.16rem var(--font-lumos),
+    var(--cinzel);
+  letter-spacing: 0.045em;
 }
-.portal-brand span,
-.portal-kicker {
+.portal-brand b {
   color: var(--portal-accent);
+  font-weight: 400;
+}
+.portal-brand img {
+  object-fit: contain;
 }
 .portal-header nav {
+  gap: 0.3rem 1.15rem;
   font-size: 0.88rem;
   color: var(--muted);
+}
+.portal-header nav a {
+  padding-block: 0.4rem;
 }
 .portal-header nav a:hover,
 .portal-link {
   color: var(--portal-accent);
+}
+.portal-link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .portal-main {
   width: min(100% - 2.5rem, 76rem);
@@ -52,14 +69,14 @@
   isolation: isolate;
   overflow: hidden;
   border: 1px solid var(--portal-border);
-  border-radius: 1.25rem;
-  min-height: clamp(18rem, 38vw, 27rem);
+  border-radius: 0.85rem;
+  min-height: clamp(17rem, 32vw, 24rem);
   padding: clamp(1.4rem, 5.5vw, 5rem);
   display: flex;
   align-items: center;
   background:
-    linear-gradient(90deg, #100d18 6%, #150f1be8 33%, #17122255 100%),
-    url("/innofusion/figma/castle-valley.png") center 52% / cover;
+    linear-gradient(90deg, #100d1bf5 6%, #100d1be8 35%, #100d1b38 100%),
+    url("/innofusion/scenes/library.webp") center 48% / cover;
   margin-bottom: 1.7rem;
 }
 .portal-hero-content {
@@ -95,9 +112,9 @@
 .portal-panel {
   min-width: 0;
   border: 1px solid var(--portal-border);
-  border-radius: 0.95rem;
+  border-radius: 0.8rem;
   padding: clamp(1rem, 2.5vw, 1.8rem);
-  background: var(--portal-fill);
+  background: linear-gradient(140deg, #1c1527, var(--portal-fill) 65%);
 }
 .portal-panel h2,
 .portal-panel h3 {
@@ -129,6 +146,7 @@
   padding: 0.68rem 0.8rem;
   border: 1px solid var(--portal-border);
   border-radius: 0.5rem;
+  overflow-wrap: anywhere;
 }
 .portal-domain:hover,
 .portal-domain[aria-pressed="true"] {
@@ -152,22 +170,23 @@
   white-space: pre-wrap;
 }
 .portal-button {
-  min-height: 2.65rem;
+  min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid #55465e;
-  border-radius: 0.55rem;
+  padding: 0.45rem 1.1rem;
+  border: 1px solid #b9a08160;
+  border-radius: 2rem;
+  background: #0a0a16;
   font-size: 0.88rem;
   font-weight: 650;
   text-align: center;
 }
 .portal-button.primary {
-  background: var(--portal-accent);
-  border-color: transparent;
-  color: #251b2a;
+  background: linear-gradient(115deg, var(--portal-accent), #d5ad70);
+  border-color: #f3dcb38c;
+  color: #1f1424;
 }
 .portal-button:hover:where(:not(:disabled)) {
   border-color: var(--portal-accent);
@@ -176,7 +195,7 @@
   background: #f6dfaa;
 }
 .portal-button:disabled {
-  opacity: 0.48;
+  opacity: 0.56;
 }
 .portal-notice {
   padding: 0.85rem;
@@ -188,6 +207,7 @@
   margin-top: 0.6rem;
 }
 .portal-footer {
+  margin-top: auto;
   border-bottom: 0;
   border-top: 1px solid var(--portal-border);
   color: var(--muted);
@@ -195,9 +215,11 @@
 }
 .portal-heading {
   margin-bottom: 1.5rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--portal-border);
 }
-.registration-actions {
-  margin: 0.8rem 0;
+.portal-heading p:where(:last-child) {
+  margin-bottom: 0;
 }
 @media (max-width: 670px) {
   .portal-catalogue,
@@ -215,27 +237,58 @@
 
 .portal-account {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 0.85fr);
-  align-content: center;
+  flex: none;
+  width: min(100% - 2.5rem, 62rem);
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1fr);
+  margin-block: clamp(1.5rem, 6vh, 4rem);
+  border: 1px solid var(--portal-border);
+  border-radius: 0.95rem;
+  background: var(--portal-fill);
+  box-shadow: 0 26px 80px #04030a70;
 }
 .portal-account-art {
-  border: 1px solid var(--portal-border);
-  border-radius: 1rem 0 0 1rem;
-  min-height: 27rem;
+  position: relative;
+  border-right: 1px solid var(--portal-border);
+  border-radius: 0.9rem 0 0 0.9rem;
+  min-height: 28rem;
   background:
-    linear-gradient(140deg, #130d1b01, #130d1b77),
-    url("/innofusion/figma/castle-valley.png") center / cover;
+    linear-gradient(180deg, #100d1b10 42%, #100d1be0),
+    url("/innofusion/scenes/hall.webp") center 43% / cover;
+}
+.portal-account-art::before {
+  content: "";
+  position: absolute;
+  inset: 0.8rem;
+  border: 1px solid #e7c98f50;
+  border-radius: 0.55rem;
+}
+.portal-account-art::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 6% 0;
+  margin-inline: auto;
+  width: clamp(5rem, 13vw, 10rem);
+  aspect-ratio: 3 / 2;
+  background: url("/innofusion/scenes/key.webp") center / contain no-repeat;
+  filter: drop-shadow(0 6px 13px #070510) drop-shadow(0 0 14px #e7c98f33);
 }
 .portal-account-panel {
-  padding: clamp(1.35rem, 4vw, 3.5rem);
-  border-radius: 0 1rem 1rem 0;
+  align-self: center;
+  min-width: 0;
+  padding: clamp(1.4rem, 4vw, 3.5rem);
 }
 .portal-account-panel h1 {
-  font-size: clamp(2.7rem, 4.3vw, 4.5rem);
-  margin-bottom: 1.2rem;
+  font-size: clamp(2.65rem, 4vw, 3.65rem);
+  color: #f4e7d2;
 }
-.portal-account-panel > p {
-  margin-top: 1rem;
+.portal-account-intro {
+  margin: 0.4rem 0 1.25rem;
+}
+.portal-account-switch {
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--portal-border);
+  font-size: 0.9rem;
 }
 .portal-form {
   display: grid;
@@ -252,11 +305,16 @@
 .portal-copy-input {
   width: 100%;
   padding: 0.66rem 0.75rem;
-  border: 1px solid #594a63;
+  min-height: 2.8rem;
+  border: 1px solid #b9a08165;
   border-radius: 0.5rem;
-  background: #100d19;
-  color: #eee8f2;
-  font: 400 0.95rem var(--sans);
+  background: #090815;
+  color: var(--text);
+  font: 400 1rem var(--sans);
+}
+.portal-form :is(input, select, textarea):focus-visible,
+.portal-copy-input:focus-visible {
+  outline-offset: 2px;
 }
 .portal-form textarea {
   resize: vertical;
@@ -266,17 +324,22 @@
   color: var(--muted);
   font-weight: 400;
 }
-@media (max-width: 700px) {
+.portal-account-panel .portal-form button[type="submit"] {
+  margin-top: 0.25rem;
+}
+@media (max-width: 740px) {
   .portal-account {
     grid-template-columns: 1fr;
-    max-width: 32rem;
+    width: min(100% - 2rem, 34rem);
   }
   .portal-account-art {
-    min-height: 9.5rem;
-    border-radius: 1rem 1rem 0 0;
+    min-height: clamp(8rem, 24vw, 11rem);
+    border-right: 0;
+    border-bottom: 1px solid var(--portal-border);
+    border-radius: 0.9rem 0.9rem 0 0;
   }
-  .portal-account-panel {
-    border-radius: 0 0 1rem 1rem;
+  .portal-account-art::after {
+    width: 5.5rem;
   }
 }
 

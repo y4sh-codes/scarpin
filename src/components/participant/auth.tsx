@@ -68,12 +68,23 @@ export function CredentialsForm({ register }: { register: boolean }) {
   }
 
   return (
-    <main className="portal-main portal-account">
+    <main
+      id="portal-content"
+      className="portal-main portal-account"
+      tabIndex={-1}
+    >
       <div className="portal-account-art" aria-hidden="true" />
-      <section className="portal-panel portal-account-panel">
-        <h1>{register ? "Create your account" : "Sign in"}</h1>
+      <section className="portal-account-panel" aria-labelledby="account-title">
+        <h1 id="account-title">
+          {register ? "Create your account" : "Sign in"}
+        </h1>
+        <p className="portal-account-intro">
+          {register
+            ? "Register for InnoFusion to create or join a team."
+            : "Use your InnoFusion account to open the portal."}
+        </p>
         {fragment && (
-          <p>
+          <p className="portal-notice">
             You have a team invitation.{" "}
             <Link className="portal-link" href={`/team${fragment}`}>
               Open your team page
@@ -81,7 +92,7 @@ export function CredentialsForm({ register }: { register: boolean }) {
             if you’re already signed in.
           </p>
         )}
-        <form className="portal-form" onSubmit={submit}>
+        <form className="portal-form" onSubmit={submit} aria-busy={busy}>
           {register && (
             <label>
               Full name
@@ -112,11 +123,19 @@ export function CredentialsForm({ register }: { register: boolean }) {
               required
               minLength={register ? 8 : undefined}
               maxLength={128}
+              aria-describedby={register ? "password-hint" : undefined}
             />
+            {register && (
+              <span className="portal-optional" id="password-hint">
+                Use at least 8 characters.
+              </span>
+            )}
           </label>
           {register && (
             <label>
-              Phone <span className="portal-optional">(optional)</span>
+              <span>
+                Phone <span className="portal-optional">(optional)</span>
+              </span>
               <input
                 name="phone"
                 autoComplete="tel"
@@ -138,7 +157,7 @@ export function CredentialsForm({ register }: { register: boolean }) {
             {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
           </button>
         </form>
-        <p>
+        <p className="portal-account-switch">
           {register ? "Already have an account?" : "New to InnoFusion?"}{" "}
           <Link
             className="portal-link"

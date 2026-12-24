@@ -101,7 +101,7 @@ export function TeamDashboard() {
   }
 
   return (
-    <main className="portal-main">
+    <main id="portal-content" className="portal-main" tabIndex={-1}>
       <div className="portal-heading">
         <h1>{team ? team.name : "My team"}</h1>
         <p>

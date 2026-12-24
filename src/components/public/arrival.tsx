@@ -1,9 +1,8 @@
 "use client";
 
-import { animate } from "animejs";
 import { useEffect, useRef, useState } from "react";
 import { ARRIVAL_COMPLETE_EVENT } from "@/lib/motionTokens";
-import { createFlight } from "./eagle-flight";
+import { createFlight } from "./owl-flight";
 
 export function Arrival() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -32,73 +31,111 @@ export function Arrival() {
     }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let renderer: Awaited<ReturnType<typeof createFlight>> | undefined;
-    const clock = { progress: 0 };
     let disposed = false;
-    let landing: ReturnType<typeof animate> | undefined;
+    let startTime: number | undefined;
+    let frame = 0;
     let hold = 0;
-    const update = () => {
-      const value = Math.floor(clock.progress);
+    let progress = 0;
+    const flightDuration = reduced ? 250 : 3350;
+    const settlingDuration = reduced ? 0 : 950;
+    const call = new Audio("/innofusion/loader/owl-hoot.mp3");
+    call.preload = "auto";
+    call.volume = 0.55;
+    let callStarted = false;
+    let callTriggered = false;
+    const playCall = () => {
+      if (!callTriggered || callStarted) return;
+      void call
+        .play()
+        .then(() => {
+          callStarted = true;
+          window.removeEventListener("pointerdown", playCall);
+          window.removeEventListener("keydown", playCall);
+        })
+        .catch(() => {});
+    };
+    // Autoplay may be blocked until the visitor interacts; retry on the first gesture.
+    window.addEventListener("pointerdown", playCall);
+    window.addEventListener("keydown", playCall);
+    const update = (next: number) => {
+      progress = next;
+      const value = Math.floor(progress);
       if (number.current) number.current.value = `${value}%`;
       if (bar.current) {
-        bar.current.style.setProperty(
-          "--progress",
-          String(clock.progress / 100),
-        );
+        bar.current.style.setProperty("--progress", String(progress / 100));
         bar.current.setAttribute("aria-valuenow", String(value));
       }
-      renderer?.draw(reduced ? 100 : clock.progress);
+      if (!reduced) renderer?.draw(progress);
+      if (!callTriggered && progress >= 45) {
+        callTriggered = true;
+        playCall();
+      }
     };
-    const finish = () => {
-      if (disposed || landing) return;
-      landing = animate(clock, {
-        progress: 100,
-        duration: reduced ? 0 : 950,
-        ease: "outQuad",
-        onUpdate: update,
-        onComplete: () => {
-          update();
+    const tick = (now: number) => {
+      if (startTime === undefined || disposed) return;
+      const elapsed = now - startTime;
+      if (elapsed < flightDuration) {
+        update(85 * (elapsed / flightDuration));
+      } else {
+        const settling = settlingDuration
+          ? Math.min(1, (elapsed - flightDuration) / settlingDuration)
+          : 1;
+        update(100 - 15 * (1 - settling) ** 2);
+        if (settling === 1) {
           hold = window.setTimeout(() => setLeaving(true), reduced ? 100 : 900);
-        },
-      });
-    };
-    update();
-    const flight = animate(clock, {
-      autoplay: false,
-      progress: 85,
-      duration: reduced ? 250 : 3350,
-      ease: "linear",
-      onUpdate: update,
-      onComplete: finish,
-    });
-    // Start after the model and font are ready; a failed asset cannot trap the page.
-    const assetTimeout = window.setTimeout(() => flight.play(), 2500);
-    createFlight(canvas.current, perch.current)
-      .then((result) => {
-        if (disposed) {
-          result.dispose();
           return;
         }
-        renderer = result;
-        clearTimeout(assetTimeout);
-        update();
-        flight.play();
-      })
-      .catch(() => {
-        if (!disposed) setShowPerchedFallback(true);
-        clearTimeout(assetTimeout);
-        flight.play();
-      });
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (startTime !== undefined || disposed) return;
+      startTime = performance.now();
+      frame = window.requestAnimationFrame(tick);
+    };
+    // Use elapsed time so dropped frames do not postpone touchdown.
+    const watchdog = window.setTimeout(() => {
+      if (!disposed) setLeaving(true);
+    }, 9000);
+    const assetTimeout = window.setTimeout(start, 2500);
+    // Wait a tick so React's development double-mount doesn't create two
+    // WebGL renderers racing on the same canvas.
+    const canvasEl = canvas.current;
+    const perchEl = perch.current;
+    const flightMount = window.setTimeout(() => {
+      if (disposed) return;
+      createFlight(canvasEl, perchEl)
+        .then((result) => {
+          if (disposed) {
+            result.dispose();
+            return;
+          }
+          renderer = result;
+          clearTimeout(assetTimeout);
+          renderer.draw(reduced ? 100 : progress);
+          start();
+        })
+        .catch(() => {
+          if (!disposed) setShowPerchedFallback(true);
+          clearTimeout(assetTimeout);
+          start();
+        });
+    }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setVisible(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       disposed = true;
-      flight.cancel();
+      clearTimeout(flightMount);
+      window.cancelAnimationFrame(frame);
       clearTimeout(assetTimeout);
+      clearTimeout(watchdog);
       renderer?.dispose();
-      landing?.cancel();
       clearTimeout(hold);
+      call.pause();
+      window.removeEventListener("pointerdown", playCall);
+      window.removeEventListener("keydown", playCall);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [visible]);
@@ -113,7 +150,7 @@ export function Arrival() {
       }}
     >
       <canvas
-        className="arrival-eagle"
+        className="arrival-owl"
         ref={canvas}
         tabIndex={-1}
         aria-hidden="true"
@@ -130,7 +167,7 @@ export function Arrival() {
           >
             a
             <i className="arrival-baseline" />
-            {showPerchedFallback && <i className="arrival-eagle-fallback" />}
+            {showPerchedFallback && <i className="arrival-owl-fallback" />}
           </span>
           <span className="arrival-glyph" aria-hidden="true">
             ding
@@ -161,7 +198,7 @@ export function Arrival() {
         target="_blank"
         rel="noreferrer"
       >
-        Eagle credit
+        Owl credit
       </a>
       <button type="button" onClick={() => setVisible(false)}>
         Skip intro

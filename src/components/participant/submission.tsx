@@ -169,7 +169,7 @@ export function SubmissionPortal({ userId }: { userId: string }) {
   }
 
   return (
-    <main className="portal-main">
+    <main id="portal-content" className="portal-main" tabIndex={-1}>
       <div className="portal-heading">
         <h1>Project submission</h1>
         {team && <p>{team.name}</p>}

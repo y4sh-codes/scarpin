@@ -5,6 +5,32 @@ import { test } from "./participant-fixtures";
 
 const fixture = readFileSync("src/modules/submissions/fixtures/clean.pdf");
 
+test("landing registration links reach the account forms and catalogue", async ({
+  page,
+}) => {
+  await page.route("**/*.mp3", (route) => route.abort());
+  await page.goto("/#registration");
+  const registration = page.getByRole("region", {
+    name: "Sponsors and Registration",
+  });
+  await registration.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(
+    page.getByRole("heading", { name: "Create your account" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Full name")).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+
+  await page.goto("/#registration");
+  await registration.getByRole("link", { name: "Browse challenges" }).click();
+  await expect(page).toHaveURL(/\/domains$/);
+  await expect(
+    page.getByRole("heading", { name: "Find your challenge." }),
+  ).toBeVisible();
+});
+
 async function register(
   page: Page,
   name: string,

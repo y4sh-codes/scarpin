@@ -35,7 +35,7 @@ export function Catalogue() {
   }
 
   return (
-    <main className="portal-main">
+    <main id="portal-content" className="portal-main" tabIndex={-1}>
       <section className="portal-hero">
         <div className="portal-hero-content">
           <h1>Find your challenge.</h1>
