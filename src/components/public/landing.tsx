@@ -196,7 +196,11 @@ function Header({
     >
       <div className="header-inner">
         <Wordmark />
-        <nav className="desktop-nav" aria-label="Main navigation">
+        <nav
+          className="desktop-nav"
+          aria-label="Main navigation"
+          inert={collapsed}
+        >
           {navigation.map(([id, label]) => {
             const isActive = active === id;
             return (
@@ -870,7 +874,6 @@ function GreatHall({ lowEnd }: { lowEnd: boolean }) {
 
         <motion.div
           className="hall-grid"
-          inert={!storyInteractive}
           style={{
             opacity: storyOpacity,
             y: hallY,
@@ -1460,7 +1463,6 @@ function Timeline() {
         </div>
         <Companion
           id="ron"
-          compactOnPhone
           className="companion--stacked companion--timeline"
         />
         <div className="chapter-horizon">
@@ -1602,8 +1604,13 @@ function ThemeMusic() {
       window.removeEventListener("touchmove", start);
       window.removeEventListener("scroll", start);
     };
-    const start = () => {
+    const start = (event?: Event) => {
       if (started || pausedByUser.current) return;
+      if (
+        event?.target instanceof Element &&
+        event.target.closest(".theme-music")
+      )
+        return;
       const now = Date.now();
       if (now - lastTry < 400) return;
       lastTry = now;
@@ -1727,7 +1734,7 @@ function Grounds({ lowEnd }: { lowEnd: boolean }) {
   const chamberFade = useTransform(unfurl, [0.85, 1], [1, 0.72]);
 
   useMotionValueEvent(scrollYProgress, "change", (progress) => {
-    setDestInteractive(progress >= 0.52);
+    setDestInteractive(progress >= 0.52 && progress <= 0.88);
   });
 
   const { fastDuration } = useAdaptedDurations(lowEnd);

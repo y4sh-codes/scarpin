@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { motionTokens } from "@/lib/motionTokens";
@@ -47,31 +42,26 @@ function useTypewriter(text: string, active: boolean, reduced: boolean) {
 export function Companion({
   id,
   className,
-  compactOnPhone = false,
 }: {
   id: CompanionId;
   className?: string;
-  compactOnPhone?: boolean;
 }) {
   const companion = companions[id];
   const reduced = useReducedMotion();
-  const bubbleId = useId();
+  const tipId = useId();
   const [open, setOpen] = useState(true);
   const [artFailed, setArtFailed] = useState(false);
   const portrait = useRef<HTMLButtonElement>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const inView = useInView(root, { amount: 0.3 });
-  const typed = useTypewriter(companion.line, open && inView, Boolean(reduced));
+  const [entered, setEntered] = useState(false);
+  const typed = useTypewriter(
+    companion.line,
+    open && entered,
+    Boolean(reduced),
+  );
   const typing = typed.length < companion.line.length;
-
-  useEffect(() => {
-    if (!compactOnPhone) return;
-    if (window.matchMedia("(max-width: 760px)").matches) setOpen(false);
-  }, [compactOnPhone]);
 
   return (
     <div
-      ref={root}
       className={`companion companion--${companion.side}${className ? ` ${className}` : ""}`}
     >
       <motion.button
@@ -80,7 +70,7 @@ export function Companion({
         className="companion-portrait"
         aria-label={`Toggle tip from ${companion.name}`}
         aria-expanded={open}
-        aria-controls={bubbleId}
+        aria-controls={tipId}
         onClick={() => setOpen((value) => !value)}
         initial={
           reduced
@@ -93,7 +83,8 @@ export function Companion({
               }
         }
         whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-        viewport={{ once: false, amount: 0.3 }}
+        viewport={{ once: true, amount: 0.3 }}
+        onViewportEnter={() => setEntered(true)}
         transition={
           reduced
             ? { duration: 0 }
@@ -123,10 +114,12 @@ export function Companion({
           )}
         </span>
       </motion.button>
+      <span id={tipId} className="sr-only" hidden={!open}>
+        {companion.line}
+      </span>
       <AnimatePresence>
-        {open && inView && (
+        {open && entered && (
           <motion.div
-            id={bubbleId}
             className="companion-bubble"
             initial={reduced ? false : { opacity: 0, y: 14, scale: 0.7 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -142,13 +135,12 @@ export function Companion({
                   }
             }
           >
-            <span className="companion-name">{companion.name}</span>
-            <p>
-              <span aria-hidden="true">
-                {typed}
-                {typing && <span className="companion-caret" />}
-              </span>
-              <span className="sr-only">{companion.line}</span>
+            <span className="companion-name" aria-hidden="true">
+              {companion.name}
+            </span>
+            <p aria-hidden="true">
+              {typed}
+              {typing && <span className="companion-caret" />}
             </p>
             <button
               type="button"

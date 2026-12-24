@@ -15,8 +15,9 @@ function flightPath(root: HTMLElement) {
     node.getBoundingClientRect().top + window.scrollY;
   const w = document.documentElement.clientWidth;
   const h = window.innerHeight;
-  const compact = w <= 760;
-  const hero = element("#home").offsetHeight - h;
+  const compact = matchMedia("(max-width: 760px)").matches;
+  const home = element("#home");
+  const hero = top(home) + home.offsetHeight - h;
   const hall = element(".hall-section");
   const hallStart = top(hall);
   const hallSpan = hall.offsetHeight - h;
@@ -24,8 +25,8 @@ function flightPath(root: HTMLElement) {
   const fly = (at: number, x: number, y: number, light = 1) =>
     cues.push([at, x * w, y * h, light]);
 
-  const full = !compact && h > 680;
-  const landing = full ? hallStart + hallSpan * 0.35 : hallStart;
+  const full = !compact && !matchMedia("(max-height: 680px)").matches;
+  const landing = full ? hallStart + hallSpan * 0.35 : hero;
   fly(0, 0.57, compact ? 0.38 : 0.64, compact ? 0 : 0.6);
   fly(hero * 0.13, 0.62, compact ? 0.35 : 0.54);
   fly(hero * 0.29, 0.47, 0.28);
@@ -38,8 +39,10 @@ function flightPath(root: HTMLElement) {
     fly(hallStart + hallSpan * 0.43, 0.58, 0.38);
     fly(hallStart + hallSpan * 0.55, 0.78, 0.42);
     fly(hallStart + hallSpan * 0.7, 0.7, 0.54, 0.72);
+    fly(hallStart + hallSpan * 0.79, 0.75, 0.39, 0);
+  } else {
+    fly(landing + h * 0.15, 0.58, 0.39, 0);
   }
-  fly(landing + h * (full ? 1.23 : 0.15), full ? 0.75 : 0.58, 0.39, 0);
 
   const tracks = element("#tracks");
   const timeline = element("#timeline");

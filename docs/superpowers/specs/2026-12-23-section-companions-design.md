@@ -70,47 +70,38 @@ frame, matching `.timeline-tip` and `.sorting-hat` treatments.
 `src/components/public/companion.tsx`:
 
 ```tsx
-<Companion id="hermione" side="left" />
+<Companion id="hermione" className="companion--tracks" />
 ```
 
-- Reads its character data from a `companions` map in `landing-content.ts`
-  (name, portrait file, line, side). It is mounted explicitly inside each
-  section's stage in `landing.tsx`; there is no central anchor registry, so
-  "one-line change" means one JSX line.
-- Client component using Motion's `whileInView` for the entrance (once),
-  CSS keyframes for the idle bob, and a pop-in speech bubble.
+- The `companions` map in `landing-content.ts` supplies the name, portrait,
+  line and side. Each section mounts its guide in `landing.tsx` and passes
+  placement styles through `className`.
+- Motion's `whileInView` plays the entrance once per mount. The bubble
+  appears on first entry and CSS keyframes handle the idle bob and sway.
 - The bubble shows the character's name and the line. Its dismiss button
   hides only the bubble; the portrait stays and is itself a button that
   toggles the bubble back, with an accessible name like "Toggle tip from
-  Hermione". Focus never leaves the portrait button on dismiss.
-- Art is `alt=""` and `aria-hidden`; the line is real text in the DOM from
-  mount, animated visually only. No `aria-live`, so it never interrupts a
-  screen reader, but it stays readable in browse order.
+  Hermione". Dismissing the tip returns focus to the portrait.
+- The decorative portrait has `alt=""`. The portrait button controls a
+  separate screen-reader text node containing the full line from mount.
+  Only dismissing the tip hides that text. The animated copy is
+  `aria-hidden` so typing never interrupts screen-reader browse order.
 - Respects `prefers-reduced-motion` through the existing helpers in
   `src/lib/motionTokens.ts`: static frame and bubble, no bob, no entrance.
 
 ### Placement
 
-Absolutely positioned in the section corner opposite its main content, at a
-z-index above section backgrounds but below the header, dialogs, and music
-toggle. `pointer-events: none` on the art, `pointer-events: auto` only on the
-dismiss button.
+On larger screens each guide sits in a corner of its section, above the
+background and below the header, dialogs and music toggle. The portrait and
+bubble accept pointer events. The space around them lets clicks through.
 
-- Desktop: 120–160px medallion, bubble beside it.
-- Tablet (≤1100px): ~104px.
-- Phone (≤760px): ~72–84px, absolutely positioned in the section's bottom
-  corner (never viewport-fixed), bubble above it, safe-area padding
-  respected. Hidden in the hero and any stage where it would cover primary
-  actions.
+- Desktop portraits are 120–160px wide, with bubbles beside or above them.
+- Tablet portraits are 120–128px wide at 761–1100px.
+- At 760px and below, the hero and Timeline guides are hidden. Disciplines,
+  FAQ and Sponsors use 88px portraits in normal flow beside their bubbles.
 
-In sticky stages (Timeline, Grounds, Hall) the companion is mounted inside
-the stage and stays for the section's pinned duration, like the existing hat
-on the timeline trail; the bubble can be dismissed at any time. It is not
-re-mounted per viewport.
-
-Existing section art is kept: Hermione sits opposite the Sorting Hat in
-Disciplines, Ron opposite the hat-tipped trail in Timeline, and Hedwig away
-from the eagle-delivery animation in Rewards.
+Ron stays inside the pinned Timeline stage alongside the hat-tipped trail.
+Grounds, Hall and Rewards keep their existing artwork without a companion.
 
 ### Roster
 

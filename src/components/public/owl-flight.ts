@@ -63,13 +63,15 @@ export async function createFlight(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.22;
   const geometries = new Set<Mesh["geometry"]>();
-  const materials = new Set<MeshStandardMaterial>();
+  const flightMaterials = new Set<MeshStandardMaterial>();
+  const perchMaterials = new Set<MeshStandardMaterial>();
   const textures = new Set<Texture>();
   let mixer: AnimationMixer | undefined;
   const release = () => {
     mixer?.stopAllAction();
     for (const texture of textures) texture.dispose();
-    for (const material of materials) material.dispose();
+    for (const material of flightMaterials) material.dispose();
+    for (const material of perchMaterials) material.dispose();
     for (const geometry of geometries) geometry.dispose();
     renderer.dispose();
   };
@@ -96,11 +98,12 @@ export async function createFlight(
     fill.position.set(240, -60, 220);
     scene.add(fill);
 
-    const collect = (root: Group, smooth: boolean) => {
+    const collect = (root: Group, materials: Set<MeshStandardMaterial>) => {
       root.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         object.frustumCulled = false;
         geometries.add(object.geometry);
+        object.geometry.computeVertexNormals();
         for (const material of [object.material].flat()) {
           if (!(material instanceof MeshStandardMaterial)) continue;
           materials.add(material);
@@ -108,16 +111,10 @@ export async function createFlight(
             if (value instanceof Texture) textures.add(value);
           }
           material.side = DoubleSide;
+          material.flatShading = false;
+          material.transparent = true;
           material.emissive.set(0x451198);
           material.emissiveIntensity = 0.14;
-        }
-        if (smooth) {
-          object.geometry.computeVertexNormals();
-          for (const material of [object.material].flat()) {
-            if (material instanceof MeshStandardMaterial) {
-              material.flatShading = false;
-            }
-          }
         }
       });
     };
@@ -125,13 +122,13 @@ export async function createFlight(
     const bird = new Group();
     bird.add(flyGltf.scene);
     scene.add(bird);
-    collect(flyGltf.scene, true);
+    collect(flyGltf.scene, flightMaterials);
 
     const perched = new Group();
     perched.add(perchGltf.scene);
     perched.visible = false;
     scene.add(perched);
-    collect(perchGltf.scene, true);
+    collect(perchGltf.scene, perchMaterials);
 
     const animation = new AnimationMixer(flyGltf.scene);
     mixer = animation;
@@ -196,16 +193,20 @@ export async function createFlight(
 
       const flightSpan = Math.min(width * 0.42, height * 0.37, 280);
       const scale = MathUtils.lerp(flightSpan / wingspan, 1, touchdown);
-      bird.scale.setScalar(MathUtils.lerp(scale, 0.001, landed));
+      // Cross-fade at a shared anchor while the last wing beat settles.
+      point.lerp(perchWorld, landed);
+      bird.scale.setScalar(scale);
       bird.position.copy(point);
       bird.position.y -= ground * scale;
-      bird.visible = landed < 0.6;
+      bird.visible = landed < 1;
+      for (const material of flightMaterials) material.opacity = 1 - landed;
 
       const perchHeight = Math.min(width * 0.14, height * 0.1, 82);
       const perchScale = perchHeight / perchStanding;
-      perched.visible = landed >= 0.6;
+      perched.visible = landed > 0;
+      for (const material of perchMaterials) material.opacity = landed;
       perched.scale.setScalar(perchScale);
-      perched.position.copy(perchWorld);
+      perched.position.copy(point);
       perched.position.y -=
         perchGround * perchScale - Math.sin(t * Math.PI * 14) * 1.4 * landed;
       perched.rotation.y = -0.18;

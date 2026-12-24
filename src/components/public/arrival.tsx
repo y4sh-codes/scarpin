@@ -42,7 +42,7 @@ export function Arrival() {
     let callStarted = false;
     let callTriggered = false;
     const playCall = () => {
-      if (callStarted) return;
+      if (!callTriggered || callStarted) return;
       void call
         .play()
         .then(() => {

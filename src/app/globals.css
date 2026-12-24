@@ -235,8 +235,9 @@ main:focus {
   align-items: center;
   gap: 22px;
 }
-.header-inner a,
-.header-inner button,
+.header-inner > a,
+.header-register,
+.desktop-nav,
 .mobile-nav {
   pointer-events: auto;
 }
@@ -283,6 +284,7 @@ main:focus {
   border-radius: 40px;
   color: var(--text);
   opacity: 0;
+  visibility: hidden;
   transform: scale(0.9);
   pointer-events: none;
   transition:
@@ -296,6 +298,7 @@ main:focus {
 .site-header[data-collapsed="true"] .menu-toggle,
 .site-header[data-menu-open="true"] .menu-toggle {
   opacity: 1;
+  visibility: visible;
   transform: none;
   pointer-events: auto;
 }
@@ -384,7 +387,6 @@ main:focus {
   padding: 0;
   background: none;
   opacity: 1;
-  pointer-events: auto;
 }
 
 /* Shared Buttons */
@@ -3081,6 +3083,7 @@ main:focus {
   }
   .menu-toggle {
     opacity: 1;
+    visibility: visible;
     transform: none;
     pointer-events: auto;
   }
@@ -3088,6 +3091,7 @@ main:focus {
 @media (prefers-reduced-motion: reduce) {
   .menu-toggle {
     opacity: 1;
+    visibility: visible;
     transform: none;
     pointer-events: auto;
   }
@@ -3472,7 +3476,6 @@ main:focus {
   pointer-events: auto;
   cursor: pointer;
   transform-origin: 50% 100%;
-  animation: companion-sway 7s ease-in-out infinite;
 }
 .companion-portrait::before {
   content: "";
@@ -3514,7 +3517,10 @@ main:focus {
   display: block;
   width: 160px;
   aspect-ratio: 162 / 288;
-  animation: companion-bob 5.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  animation:
+    companion-bob 5.5s ease-in-out infinite,
+    companion-sway 7s ease-in-out infinite;
   filter: drop-shadow(0 16px 22px #000b);
   transition: filter var(--transition-time) ease;
 }
@@ -3558,6 +3564,7 @@ main:focus {
 }
 .companion-bubble {
   position: relative;
+  pointer-events: auto;
   min-width: 0;
   max-width: 250px;
   padding: 14px 34px 15px 18px;
@@ -3680,10 +3687,10 @@ main:focus {
 @keyframes companion-sway {
   0%,
   100% {
-    transform: rotate(-0.8deg);
+    rotate: -0.8deg;
   }
   50% {
-    transform: rotate(0.8deg);
+    rotate: 0.8deg;
   }
 }
 @keyframes companion-glow {
@@ -3713,7 +3720,6 @@ main:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .companion-portrait,
   .companion-portrait::before,
   .companion-sparkles::before,
   .companion-sparkles::after,
@@ -3778,7 +3784,8 @@ main:focus {
     flex-direction: row;
     align-items: flex-end;
   }
-  .companion--hero {
+  .companion--hero,
+  .companion--timeline {
     display: none;
   }
   .companion--sponsors {
@@ -3798,14 +3805,6 @@ main:focus {
     flex-direction: row;
     align-items: flex-end;
     justify-self: center;
-  }
-  .companion--timeline {
-    left: auto;
-    right: 4%;
-    top: 33svh;
-    bottom: auto;
-    align-items: flex-end;
-    flex-direction: column;
   }
 }
 

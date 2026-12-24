@@ -16,5 +16,10 @@ Trimmed and normalized to MP3; the adapted audio is shared under CC BY-SA 4.0.
 Legacy assets still in this folder:
 Bald Eagle — vinish.dev, CC BY 4.0
 https://vinish.dev/free-3d-models/birds
+https://creativecommons.org/licenses/by/4.0/
+The site applied purple lighting and animated the rig along multiple flight paths.
+
 Bald Eagle on the Ground — Eric Kilby, CC BY-SA 2.0
 https://commons.wikimedia.org/wiki/File:Bald_Eagle_on_the_Ground_(13883187974).jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+The resized, tinted, background-removed eagle-perched.webp adaptation is distributed under CC BY-SA 2.0.
