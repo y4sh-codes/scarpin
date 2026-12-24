@@ -19,8 +19,8 @@ function passage(trigger: string, start = "top bottom", end = "bottom top") {
   });
 }
 
-// Scrub the 16 poses rendered from the 3D owl's wing-flap morph. A stationary
-// page does no work, and scrolling backwards rewinds the delivery.
+// Scrub the snowy owl's rendered wing poses. A stationary page does no work,
+// and scrolling backwards rewinds the delivery.
 function deliverLetters(root: HTMLElement) {
   const wings = root.querySelector<HTMLElement>(".owl-flight");
   const grid = root.querySelector<HTMLElement>(".reward-grid");

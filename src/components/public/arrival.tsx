@@ -1,6 +1,5 @@
 "use client";
 
-import { animate } from "animejs";
 import { useEffect, useRef, useState } from "react";
 import { ARRIVAL_COMPLETE_EVENT } from "@/lib/motionTokens";
 import { createFlight } from "./owl-flight";
@@ -32,10 +31,13 @@ export function Arrival() {
     }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let renderer: Awaited<ReturnType<typeof createFlight>> | undefined;
-    const clock = { progress: 0 };
     let disposed = false;
-    let landing: ReturnType<typeof animate> | undefined;
+    let startTime: number | undefined;
+    let frame = 0;
     let hold = 0;
+    let progress = 0;
+    const flightDuration = reduced ? 250 : 3350;
+    const settlingDuration = reduced ? 0 : 950;
     const call = new Audio("/innofusion/loader/owl-hoot.mp3");
     call.preload = "auto";
     call.volume = 0.55;
@@ -55,51 +57,47 @@ export function Arrival() {
     // Autoplay may be blocked until the visitor interacts; retry on the first gesture.
     window.addEventListener("pointerdown", playCall);
     window.addEventListener("keydown", playCall);
-    const update = () => {
-      const value = Math.floor(clock.progress);
+    const update = (next: number) => {
+      progress = next;
+      const value = Math.floor(progress);
       if (number.current) number.current.value = `${value}%`;
       if (bar.current) {
-        bar.current.style.setProperty(
-          "--progress",
-          String(clock.progress / 100),
-        );
+        bar.current.style.setProperty("--progress", String(progress / 100));
         bar.current.setAttribute("aria-valuenow", String(value));
       }
-      renderer?.draw(reduced ? 100 : clock.progress);
-      if (!callTriggered && clock.progress >= 45) {
+      if (!reduced) renderer?.draw(progress);
+      if (!callTriggered && progress >= 45) {
         callTriggered = true;
         playCall();
       }
     };
-    const finish = () => {
-      if (disposed || landing) return;
-      landing = animate(clock, {
-        progress: 100,
-        duration: reduced ? 0 : 950,
-        ease: "outQuad",
-        onUpdate: update,
-        onComplete: () => {
-          update();
+    const tick = (now: number) => {
+      if (startTime === undefined || disposed) return;
+      const elapsed = now - startTime;
+      if (elapsed < flightDuration) {
+        update(85 * (elapsed / flightDuration));
+      } else {
+        const settling = settlingDuration
+          ? Math.min(1, (elapsed - flightDuration) / settlingDuration)
+          : 1;
+        update(100 - 15 * (1 - settling) ** 2);
+        if (settling === 1) {
           hold = window.setTimeout(() => setLeaving(true), reduced ? 100 : 900);
-        },
-      });
+          return;
+        }
+      }
+      frame = window.requestAnimationFrame(tick);
     };
-    update();
-    const flight = animate(clock, {
-      autoplay: false,
-      progress: 85,
-      duration: reduced ? 250 : 3350,
-      ease: "linear",
-      onUpdate: update,
-      onComplete: finish,
-    });
-    // If the 3D asset stalls the main thread, never let the intro hold the
-    // landing page hostage: fade out and announce completion anyway.
+    const start = () => {
+      if (startTime !== undefined || disposed) return;
+      startTime = performance.now();
+      frame = window.requestAnimationFrame(tick);
+    };
+    // Use elapsed time so dropped frames do not postpone touchdown.
     const watchdog = window.setTimeout(() => {
       if (!disposed) setLeaving(true);
     }, 9000);
-    // Start after the model and font are ready; a failed asset cannot trap the page.
-    const assetTimeout = window.setTimeout(() => flight.play(), 2500);
+    const assetTimeout = window.setTimeout(start, 2500);
     // Wait a tick so React's development double-mount doesn't create two
     // WebGL renderers racing on the same canvas.
     const canvasEl = canvas.current;
@@ -114,13 +112,13 @@ export function Arrival() {
           }
           renderer = result;
           clearTimeout(assetTimeout);
-          update();
-          flight.play();
+          renderer.draw(reduced ? 100 : progress);
+          start();
         })
         .catch(() => {
           if (!disposed) setShowPerchedFallback(true);
           clearTimeout(assetTimeout);
-          flight.play();
+          start();
         });
     }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -130,11 +128,10 @@ export function Arrival() {
     return () => {
       disposed = true;
       clearTimeout(flightMount);
-      flight.cancel();
+      window.cancelAnimationFrame(frame);
       clearTimeout(assetTimeout);
       clearTimeout(watchdog);
       renderer?.dispose();
-      landing?.cancel();
       clearTimeout(hold);
       call.pause();
       window.removeEventListener("pointerdown", playCall);

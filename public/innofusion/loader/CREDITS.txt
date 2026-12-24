@@ -1,12 +1,15 @@
-Flying Owl 3D model — Google Data Arts Team, Poly by Google, CC BY 3.0
+Snowy owl — procedural model and wing animation created for InnoFusion.
+The same model was rendered for snowy-owl-perched.webp and the prize delivery sprites.
+
+Legacy Flying Owl 3D model — Google Data Arts Team, Poly by Google, CC BY 3.0
 https://poly.pizza/m/LxDvGVarJ2
 https://creativecommons.org/licenses/by/3.0/
-The GLB's wing-flap morph animation is played along a curved flight path.
+Previously used for the loading flight. The original GLB is still distributed.
 
-Barn Owl 3D model — Poly by Google, CC BY 3.0
+Legacy Barn Owl 3D model — Poly by Google, CC BY 3.0
 https://poly.pizza/m/eSEv3rCMKbg
 https://creativecommons.org/licenses/by/3.0/
-Used for the perched owl on the loading wordmark.
+Previously used for the perched owl on the loading wordmark.
 
 Tawny Owl hooting (male) — Vianney Bajart, CC BY-SA 4.0
 https://commons.wikimedia.org/wiki/File:Strix_aluco_male.oga

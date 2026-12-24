@@ -1800,16 +1800,15 @@ main:focus {
   inset: 0;
 }
 .owl-flight {
-  scale: -1 1;
-  background: url("/innofusion/scenes/owl.webp") 0 0 / 400% 400%;
+  background: url("/innofusion/scenes/snowy-owl.webp") 0 0 / 400% 400%;
   filter: drop-shadow(0 3px 9px #08071499) drop-shadow(0 0 14px #e7c98f55)
-    brightness(1.12);
+    brightness(1.045);
 }
 .owl-letter {
   width: 27%;
   height: 24%;
-  top: 82%;
-  left: 44%;
+  top: 68%;
+  left: 35%;
   background:
     url("/innofusion/atmosphere/envelope.webp") center / contain no-repeat;
   transform-origin: 50% 0%;
@@ -2898,9 +2897,11 @@ main:focus {
 }
 .arrival-owl {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  width: 320px;
+  aspect-ratio: 1;
+  transform-origin: 50% 68%;
   pointer-events: none;
   z-index: 2;
 }
@@ -2912,13 +2913,13 @@ main:focus {
 }
 .arrival-owl-fallback {
   position: absolute;
-  left: 52%;
-  bottom: 55%;
-  width: clamp(38px, 5.5vw, 66px);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
+  left: var(--owl-perch-x, 50%);
+  top: var(--owl-perch-y, 48%);
+  height: var(--owl-perch-height, 0.64em);
+  aspect-ratio: 2 / 3;
+  transform: translate(-50%, -96%);
   background:
-    url("/innofusion/loader/owl-perched.webp") center / contain no-repeat;
+    url("/innofusion/loader/snowy-owl-perched.webp") center / contain no-repeat;
 }
 .arrival-credit {
   position: absolute;

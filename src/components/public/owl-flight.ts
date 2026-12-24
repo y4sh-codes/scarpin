@@ -1,272 +1,175 @@
 import {
   ACESFilmicToneMapping,
-  AnimationMixer,
-  Box3,
   CatmullRomCurve3,
-  DirectionalLight,
-  DoubleSide,
   Euler,
-  Group,
-  HemisphereLight,
   MathUtils,
-  Mesh,
-  MeshStandardMaterial,
-  PerspectiveCamera,
+  OrthographicCamera,
   Quaternion,
   Scene,
-  Texture,
   Vector3,
   WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createSnowyOwl, lightSnowyOwl } from "./snowy-owl";
 
-const entrances = [
-  { x: -0.18, y: 0.24, depth: -0.45, side: 1 },
-  { x: 1.18, y: 0.69, depth: 0.18, side: -1 },
-  { x: 0.32, y: 1.23, depth: 0.21, side: -1 },
-  { x: 0.77, y: -0.21, depth: -0.33, side: 1 },
-];
-
-function chooseEntrance() {
-  const key = "innofusion.owl-entrance";
-  let previous = -1;
-  try {
-    const value = sessionStorage.getItem(key);
-    if (value !== null) previous = Number(value);
-  } catch {
-    // The flight can still run when browser storage is blocked.
+function positionPerch(perch: HTMLElement) {
+  const rect = perch.getBoundingClientRect();
+  const marker = perch.querySelector(".arrival-baseline");
+  const baseline =
+    (marker?.getBoundingClientRect().top ?? rect.bottom) - rect.top;
+  const { fontFamily, fontSize } = getComputedStyle(perch);
+  const size = Number.parseFloat(fontSize);
+  const scan = document.createElement("canvas");
+  scan.width = Math.ceil(rect.width) + 8;
+  scan.height = Math.ceil(size * 2);
+  const context = scan.getContext("2d", { willReadFrequently: true });
+  let x = rect.width / 2;
+  let y = baseline - size * 0.6;
+  if (context) {
+    context.font = `${fontSize} ${fontFamily}`;
+    context.fillText("a", 4, size);
+    const { data } = context.getImageData(0, 0, scan.width, scan.height);
+    // Find the first stroke wide enough to support both feet. Using the
+    // glyph's highest pixel alone tends to land the owl on a pointed serif.
+    const footing = Math.max(5, Math.round(size * 0.11));
+    search: for (let row = 0; row < size; row++) {
+      let opaque = 0;
+      for (let col = 4; col < scan.width; col++) {
+        opaque = data[(row * scan.width + col) * 4 + 3] > 160 ? opaque + 1 : 0;
+        if (opaque < footing) continue;
+        x = col - 4 - (opaque - 1) / 2;
+        y = baseline + row - size;
+        break search;
+      }
+    }
   }
-  const choices = entrances.filter((_, index) => index !== previous);
-  const entrance = choices[Math.floor(Math.random() * choices.length)];
-  try {
-    sessionStorage.setItem(key, String(entrances.indexOf(entrance)));
-  } catch {
-    // Leave the chosen path in memory for this visit.
-  }
-  return entrance;
+  const height = Math.min(size * 0.68, window.innerHeight * 0.115, 86);
+  perch.style.setProperty("--owl-perch-x", `${x}px`);
+  perch.style.setProperty("--owl-perch-y", `${y}px`);
+  perch.style.setProperty("--owl-perch-height", `${height}px`);
+  return { x: rect.left + x, y: rect.top + y, height };
 }
 
 export async function createFlight(
   canvas: HTMLCanvasElement,
   perch: HTMLElement,
 ) {
-  const measure = document.createElement("canvas").getContext("2d");
-  if (!measure) throw new Error("Canvas unavailable");
-
+  const { fontSize, fontFamily } = getComputedStyle(perch);
+  await document.fonts.load(`${fontSize} ${fontFamily}`, "a").catch(() => []);
+  positionPerch(perch);
+  const scene = new Scene();
+  // Render only around the bird. The composited canvas follows a projected
+  // flight path, so WebGL never has to paint a viewport-sized buffer.
+  const tileSpan = 4.1;
+  const tileCenterY = tileSpan * 0.18; // The CSS origin is 68% down the tile.
+  const camera = new OrthographicCamera(
+    -tileSpan / 2,
+    tileSpan / 2,
+    tileCenterY + tileSpan / 2,
+    tileCenterY - tileSpan / 2,
+    0.1,
+    40,
+  );
+  camera.position.z = 12;
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
     antialias: true,
     powerPreference: "low-power",
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const tileSize = canvas.clientWidth;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+  renderer.setSize(tileSize, tileSize, false);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
-  const geometries = new Set<Mesh["geometry"]>();
-  const flightMaterials = new Set<MeshStandardMaterial>();
-  const perchMaterials = new Set<MeshStandardMaterial>();
-  const textures = new Set<Texture>();
-  let mixer: AnimationMixer | undefined;
-  const release = () => {
-    mixer?.stopAllAction();
-    for (const texture of textures) texture.dispose();
-    for (const material of flightMaterials) material.dispose();
-    for (const material of perchMaterials) material.dispose();
-    for (const geometry of geometries) geometry.dispose();
-    renderer.dispose();
-  };
+  renderer.toneMappingExposure = 0.94;
+  lightSnowyOwl(scene);
+  const owl = createSnowyOwl();
+  scene.add(owl.root);
+  const point = new Vector3();
+  const heading = new Vector3();
+  const ahead = new Vector3();
+  const flightPose = new Euler(0, 0, 0, "YXZ");
+  const settledPose = new Quaternion().setFromEuler(new Euler(0, 0.13, 0));
+  const distance = 850;
+  let path: CatmullRomCurve3 | undefined;
+  let width = 0;
+  let height = 0;
+  let perchScale = 1;
+  let progress = 0;
+
+  function draw(value: number) {
+    progress = value;
+    if (!path) return;
+    const t = MathUtils.clamp(value / 100, 0, 1);
+    const approach = MathUtils.smootherstep(t, 0.77, 0.97);
+    const fold = MathUtils.smootherstep(t, 0.88, 1);
+    const travel = Math.min(t / 0.975, 1);
+    path.getPoint(travel, point);
+    path.getTangent(travel, heading);
+    path.getTangent(Math.min(1, travel + 0.055), ahead);
+
+    const turn = heading.x * ahead.y - heading.y * ahead.x;
+    flightPose.set(
+      -MathUtils.clamp(heading.y * 0.55, -0.36, 0.36),
+      Math.atan2(heading.x, Math.max(0.28, heading.z + 0.45)),
+      MathUtils.clamp(turn * 1.7, -0.61, 0.61),
+    );
+    owl.root.quaternion.setFromEuler(flightPose).slerp(settledPose, approach);
+    owl.pose(t * 9.2, approach, fold);
+
+    const projection = distance / (distance - point.z);
+    const x = width / 2 + point.x * projection;
+    const y = height / 2 - point.y * projection;
+    const flightScale = Math.min(width * 0.42, height * 0.37, 280) / 3.12;
+    const scale =
+      (tileSpan / tileSize) *
+      MathUtils.lerp(flightScale * projection, perchScale, approach);
+    canvas.style.transform = `translate3d(${x - tileSize * 0.5}px, ${y - tileSize * 0.68}px, 0) scale(${scale})`;
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    const bounds = canvas.parentElement?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return;
+    ({ width, height } = bounds);
+    const anchor = positionPerch(perch);
+    perchScale = anchor.height / 1.27;
+    const x = anchor.x - bounds.left;
+    const y = anchor.y - bounds.top;
+    const world = (screenX: number, screenY: number, depth: number) =>
+      new Vector3(
+        (screenX - width / 2) * (1 - depth),
+        (height / 2 - screenY) * (1 - depth),
+        depth * distance,
+      );
+
+    // The previous loader's left entrance, broad pass and bank back toward
+    // the wordmark, with the last point at the snowy owl's talon contact.
+    path = new CatmullRomCurve3([
+      world(-width * 0.18, height * 0.24, -0.45),
+      world(width * 0.24, height * 0.31, -0.32),
+      world(width * 0.81, height * 0.24, -0.12),
+      world(width * 0.76, height * 0.66, 0.29),
+      world(width * 0.31, height * 0.58, 0.18),
+      world(x - width * 0.1, y - height * 0.16, 0.08),
+      world(x, y, 0),
+    ]);
+    draw(progress);
+  }
 
   try {
-    const loader = new GLTFLoader();
-    const [flyGltf, perchGltf] = await Promise.all([
-      loader.loadAsync("/innofusion/loader/flying-owl.glb"),
-      loader.loadAsync("/innofusion/loader/barn-owl.glb"),
-      document.fonts.load('138px "Harry P"'),
-    ]);
-    const scene = new Scene();
-    const distance = 850;
-    const camera = new PerspectiveCamera(38, 1, 1, 2300);
-    camera.position.z = distance;
-    scene.add(new HemisphereLight(0xe0b8ff, 0x3c1a77, 1.85));
-    const key = new DirectionalLight(0xdec6ff, 3.15);
-    key.position.set(-240, 500, 360);
-    scene.add(key);
-    const rim = new DirectionalLight(0xa065ff, 4.4);
-    rim.position.set(190, 100, -420);
-    scene.add(rim);
-    const fill = new DirectionalLight(0x8fb8ff, 1.1);
-    fill.position.set(240, -60, 220);
-    scene.add(fill);
-
-    const collect = (root: Group, materials: Set<MeshStandardMaterial>) => {
-      root.traverse((object) => {
-        if (!(object instanceof Mesh)) return;
-        object.frustumCulled = false;
-        geometries.add(object.geometry);
-        object.geometry.computeVertexNormals();
-        for (const material of [object.material].flat()) {
-          if (!(material instanceof MeshStandardMaterial)) continue;
-          materials.add(material);
-          for (const value of Object.values(material)) {
-            if (value instanceof Texture) textures.add(value);
-          }
-          material.side = DoubleSide;
-          material.flatShading = false;
-          material.transparent = true;
-          material.emissive.set(0x451198);
-          material.emissiveIntensity = 0.14;
-        }
-      });
-    };
-
-    const bird = new Group();
-    bird.add(flyGltf.scene);
-    scene.add(bird);
-    collect(flyGltf.scene, flightMaterials);
-
-    const perched = new Group();
-    perched.add(perchGltf.scene);
-    perched.visible = false;
-    scene.add(perched);
-    collect(perchGltf.scene, perchMaterials);
-
-    const animation = new AnimationMixer(flyGltf.scene);
-    mixer = animation;
-    const flapClip =
-      flyGltf.animations.find((clip) => clip.name === "owl_flyA") ??
-      flyGltf.animations[0];
-    if (!flapClip) throw new Error("Missing owl animation");
-    const flap = animation.clipAction(flapClip).play();
-
-    // The owl's shape lives entirely in morph targets, so measure the flap
-    // envelope instead of the collapsed base mesh.
-    const flightBounds = new Box3();
-    for (const phase of [0, 0.25, 0.5, 0.75]) {
-      flap.time = flapClip.duration * phase;
-      animation.update(0);
-      flyGltf.scene.updateMatrixWorld(true);
-      flightBounds.union(new Box3().setFromObject(flyGltf.scene, true));
-    }
-    const ground = flightBounds.min.y;
-    const wingspan = flightBounds.getSize(new Vector3()).x;
-
-    perchGltf.scene.updateMatrixWorld(true);
-    const perchBounds = new Box3().setFromObject(perchGltf.scene, true);
-    const perchGround = perchBounds.min.y;
-    const perchStanding = perchBounds.max.y - perchGround;
-
-    const entrance = chooseEntrance();
-    let width = 0;
-    let height = 0;
-    let progress = 0;
-    let route = new CatmullRomCurve3([]);
-    const perchWorld = new Vector3();
-    const point = new Vector3();
-    const heading = new Vector3();
-    const ahead = new Vector3();
-    const orientation = new Quaternion();
-    const bankedPose = new Euler(0, 0, 0, "YXZ");
-    const finalPose = new Quaternion().setFromEuler(new Euler(0, 0.42, 0));
-
-    function draw(value: number) {
-      progress = value;
-      const t = MathUtils.clamp(value / 100, 0, 1);
-      const touchdown = MathUtils.smootherstep(t, 0.77, 1);
-      const landed = MathUtils.smootherstep(t, 0.9, 0.97);
-
-      // Flap through the flight, then settle into the wings-down pose.
-      const phase = MathUtils.lerp((t * 9.2) % 1, 0.5, touchdown);
-      flap.time = phase * flapClip.duration;
-      animation.update(0);
-
-      route.getPoint(t, point);
-      route.getTangent(t, heading);
-      route.getTangent(Math.min(t + 0.055, 1), ahead);
-      const turn = heading.x * ahead.y - heading.y * ahead.x;
-      bankedPose.set(
-        -MathUtils.clamp(heading.y * 0.65, -0.6, 0.6),
-        Math.atan2(heading.x, Math.max(0.28, heading.z + 0.45)),
-        MathUtils.clamp(turn * 1.85, -0.68, 0.68),
-      );
-      orientation.setFromEuler(bankedPose);
-      bird.quaternion.copy(orientation).slerp(finalPose, touchdown);
-
-      const flightSpan = Math.min(width * 0.42, height * 0.37, 280);
-      const scale = MathUtils.lerp(flightSpan / wingspan, 1, touchdown);
-      // Cross-fade at a shared anchor while the last wing beat settles.
-      point.lerp(perchWorld, landed);
-      bird.scale.setScalar(scale);
-      bird.position.copy(point);
-      bird.position.y -= ground * scale;
-      bird.visible = landed < 1;
-      for (const material of flightMaterials) material.opacity = 1 - landed;
-
-      const perchHeight = Math.min(width * 0.14, height * 0.1, 82);
-      const perchScale = perchHeight / perchStanding;
-      perched.visible = landed > 0;
-      for (const material of perchMaterials) material.opacity = landed;
-      perched.scale.setScalar(perchScale);
-      perched.position.copy(point);
-      perched.position.y -=
-        perchGround * perchScale - Math.sin(t * Math.PI * 14) * 1.4 * landed;
-      perched.rotation.y = -0.18;
-
-      renderer.render(scene, camera);
-    }
-
-    function resize() {
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
-      if (!width || !height) return;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.fov = MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)));
-      camera.updateProjectionMatrix();
-
-      const rect = perch.getBoundingClientRect();
-      const style = getComputedStyle(perch);
-      if (!measure) return;
-      measure.font = `${style.fontSize} ${style.fontFamily}`;
-      const baseline =
-        perch.querySelector("i")?.getBoundingClientRect().top ?? rect.bottom;
-      const glyph = measure.measureText("a");
-      const anchorX = rect.left + glyph.actualBoundingBoxRight * 0.52;
-      const anchorY = baseline - glyph.actualBoundingBoxAscent + 4;
-      const toWorld = (x: number, y: number, z: number) => {
-        const depth = z * distance;
-        const projection = (distance - depth) / distance;
-        return new Vector3(
-          (x - width / 2) * projection,
-          (height / 2 - y) * projection,
-          depth,
-        );
-      };
-      perchWorld.copy(toWorld(anchorX, anchorY, 0));
-      const side = entrance.side;
-      route = new CatmullRomCurve3([
-        toWorld(entrance.x * width, entrance.y * height, entrance.depth),
-        toWorld((0.5 - side * 0.26) * width, height * 0.31, -0.32),
-        toWorld((0.5 + side * 0.31) * width, height * 0.24, -0.12),
-        toWorld((0.5 + side * 0.26) * width, height * 0.66, 0.29),
-        toWorld((0.5 - side * 0.19) * width, height * 0.58, 0.18),
-        toWorld(anchorX - side * width * 0.1, anchorY - height * 0.16, 0.08),
-        toWorld(anchorX, anchorY, 0),
-      ]);
-      draw(progress);
-    }
-
     resize();
     window.addEventListener("resize", resize);
     return {
       draw,
       dispose() {
         window.removeEventListener("resize", resize);
-        animation.uncacheRoot(flyGltf.scene);
-        release();
+        owl.dispose();
+        renderer.dispose();
       },
     };
   } catch (error) {
-    release();
+    owl.dispose();
+    renderer.dispose();
     throw error;
   }
 }
