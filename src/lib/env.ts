@@ -33,49 +33,81 @@ const authSchema = z.strictObject({
 
 type EnvSource = Record<string, string | undefined>;
 
-const runtimeSchema = databaseSchema
-  .extend({
-    ...authSchema.shape,
-    APP_URL: httpUrl,
-    NEXT_PUBLIC_APP_URL: httpUrl,
-    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-    CATALOGUE_CACHE_TTL_SECONDS: positiveInteger,
-    R2_ACCOUNT_ID: optional(text),
-    R2_ENDPOINT_URL: optional(httpUrl),
-    R2_ACCESS_KEY_ID: text,
-    R2_SECRET_ACCESS_KEY: text,
-    R2_BUCKET_NAME: text,
-    R2_PUBLIC_URL: optional(httpUrl),
-    PRESIGNED_UPLOAD_TTL_SECONDS: positiveInteger.pipe(z.int().max(604800)),
-    PRESIGNED_DOWNLOAD_TTL_SECONDS: positiveInteger,
-    MAX_UPLOAD_SIZE_BYTES: positiveInteger.pipe(z.number().max(10485760)),
-    SUBMISSION_DEADLINE_UTC: optional(z.iso.datetime()),
-    AWS_REGION: text,
-    AWS_ACCESS_KEY_ID: optional(text),
-    AWS_SECRET_ACCESS_KEY: optional(text),
-    SQS_ENDPOINT_URL: optional(httpUrl),
-    SQS_FILE_SCAN_QUEUE_URL: httpUrl,
-    SQS_EMAIL_QUEUE_URL: httpUrl,
-    NOTIFICATION_PROVIDER_API_KEY: text,
-    NOTIFICATION_FROM_EMAIL: z.email(),
-    OTEL_EXPORTER_OTLP_ENDPOINT: optional(httpUrl),
-    OTEL_SERVICE_NAME: text,
-    SENTRY_DSN: optional(httpUrl),
-    NEXT_PUBLIC_SENTRY_DSN: optional(httpUrl),
+const runtimeSettings = databaseSchema.extend({
+  ...authSchema.shape,
+  APP_URL: httpUrl,
+  NEXT_PUBLIC_APP_URL: httpUrl,
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  CATALOGUE_CACHE_TTL_SECONDS: positiveInteger,
+  R2_ACCOUNT_ID: optional(text),
+  R2_ENDPOINT_URL: optional(httpUrl),
+  R2_ACCESS_KEY_ID: text,
+  R2_SECRET_ACCESS_KEY: text,
+  R2_BUCKET_NAME: text,
+  R2_PUBLIC_URL: optional(httpUrl),
+  PRESIGNED_UPLOAD_TTL_SECONDS: positiveInteger.pipe(z.int().max(604800)),
+  PRESIGNED_DOWNLOAD_TTL_SECONDS: positiveInteger,
+  MAX_UPLOAD_SIZE_BYTES: positiveInteger.pipe(z.number().max(10485760)),
+  SUBMISSION_DEADLINE_UTC: optional(z.iso.datetime()),
+  AWS_REGION: text,
+  AWS_ACCESS_KEY_ID: optional(text),
+  AWS_SECRET_ACCESS_KEY: optional(text),
+  SQS_ENDPOINT_URL: optional(httpUrl),
+  SQS_FILE_SCAN_QUEUE_URL: httpUrl,
+  SQS_EMAIL_QUEUE_URL: httpUrl,
+  NOTIFICATION_PROVIDER_API_KEY: text,
+  NOTIFICATION_FROM_EMAIL: z.email(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: optional(httpUrl),
+  OTEL_SERVICE_NAME: text,
+  SENTRY_DSN: optional(httpUrl),
+  NEXT_PUBLIC_SENTRY_DSN: optional(httpUrl),
+});
+
+function hasAwsCredentialsPair(env: {
+  AWS_ACCESS_KEY_ID?: string;
+  AWS_SECRET_ACCESS_KEY?: string;
+}) {
+  return Boolean(env.AWS_ACCESS_KEY_ID) === Boolean(env.AWS_SECRET_ACCESS_KEY);
+}
+
+const credentialsIssue = {
+  path: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+};
+const emailQueueIssue = { path: ["SQS_EMAIL_QUEUE_URL"] };
+
+function hasSeparateEmailQueue(env: {
+  SQS_FILE_SCAN_QUEUE_URL: string;
+  SQS_EMAIL_QUEUE_URL: string;
+}) {
+  return env.SQS_FILE_SCAN_QUEUE_URL !== env.SQS_EMAIL_QUEUE_URL;
+}
+const emailWorkerSchema = runtimeSettings
+  .pick({
+    DATABASE_URL: true,
+    DATABASE_POOL_MAX: true,
+    APP_URL: true,
+    REDIS_URL: true,
+    AWS_REGION: true,
+    AWS_ACCESS_KEY_ID: true,
+    AWS_SECRET_ACCESS_KEY: true,
+    SQS_ENDPOINT_URL: true,
+    SQS_FILE_SCAN_QUEUE_URL: true,
+    SQS_EMAIL_QUEUE_URL: true,
+    NOTIFICATION_PROVIDER_API_KEY: true,
+    NOTIFICATION_FROM_EMAIL: true,
+    OTEL_SERVICE_NAME: true,
+    OTEL_EXPORTER_OTLP_ENDPOINT: true,
+    SENTRY_DSN: true,
   })
+  .refine(hasAwsCredentialsPair, credentialsIssue)
+  .refine(hasSeparateEmailQueue, emailQueueIssue);
+
+const runtimeSchema = runtimeSettings
   .refine((env) => env.R2_ENDPOINT_URL || env.R2_ACCOUNT_ID, {
     path: ["R2_ACCOUNT_ID"],
   })
-  .refine(
-    (env) =>
-      Boolean(env.AWS_ACCESS_KEY_ID) === Boolean(env.AWS_SECRET_ACCESS_KEY),
-    {
-      path: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
-    },
-  )
-  .refine((env) => env.SQS_FILE_SCAN_QUEUE_URL !== env.SQS_EMAIL_QUEUE_URL, {
-    path: ["SQS_EMAIL_QUEUE_URL"],
-  });
+  .refine(hasAwsCredentialsPair, credentialsIssue)
+  .refine(hasSeparateEmailQueue, emailQueueIssue);
 
 function readEnv<T extends z.ZodRawShape>(
   schema: z.ZodObject<T>,
@@ -107,4 +139,8 @@ export function loadAuthEnv(source: EnvSource = process.env) {
 
 export function loadRuntimeEnv(source: EnvSource = process.env) {
   return readEnv(runtimeSchema, source);
+}
+
+export function loadEmailWorkerEnv(source: EnvSource = process.env) {
+  return readEnv(emailWorkerSchema, source);
 }

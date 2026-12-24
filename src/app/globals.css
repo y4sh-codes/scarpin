@@ -237,6 +237,7 @@ main:focus {
 }
 .header-inner > a,
 .header-register,
+.header-sign-in,
 .desktop-nav,
 .mobile-nav {
   pointer-events: auto;
@@ -259,13 +260,27 @@ main:focus {
 .desktop-nav a,
 .mobile-nav a,
 .header-register,
+.header-sign-in,
 .menu-toggle {
   font-family: var(--font-lumos), var(--cinzel), Georgia, serif;
 }
 .header-cta-slot {
   margin-left: 8px;
-  margin-right: 0;
   order: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.header-sign-in {
+  padding-block: 10px;
+  color: var(--gold-light);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.header-sign-in:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 .menu-toggle,
 .mobile-nav {
@@ -2184,9 +2199,14 @@ main:focus {
   box-shadow: 0 5px 18px #0007;
 }
 .theme-music-status {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
   padding: 5px 10px;
   border-radius: 5px;
   font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .theme-music-toggle {
   display: grid;
@@ -2605,8 +2625,21 @@ main:focus {
   font: 400 clamp(1.8rem, 3vw, 2.5rem) / 1.12 var(--display);
   color: var(--text);
 }
-.registration-card p:where(:not(.eyebrow)) {
-  color: #a59bb5;
+.registration-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.registration-challenges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  color: var(--gold-light);
+  font-size: 0.86rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
 }
 
 /* Chapter 07: The Great Hall Archives (Footer) */

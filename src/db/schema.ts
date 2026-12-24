@@ -16,12 +16,17 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-export const globalRole = pgEnum("global_role", [
-  "PARTICIPANT",
-  "EVALUATOR",
-  "ADMIN",
-]);
-export const accountStatus = pgEnum("account_status", ["ACTIVE", "SUSPENDED"]);
+import type { z } from "zod";
+import {
+  accountStatusValues,
+  globalRoleValues,
+} from "../modules/auth/account-values";
+import type { EmailJob, ScanEmailJob } from "../modules/notifications/schema";
+import type { rejectionReason } from "../modules/submissions/scan-artifact";
+import type { pdfMetadata } from "../modules/submissions/scan-tools";
+
+export const globalRole = pgEnum("global_role", globalRoleValues);
+export const accountStatus = pgEnum("account_status", accountStatusValues);
 export const teamStatus = pgEnum("team_status", ["ACTIVE", "INACTIVE"]);
 export const teamRole = pgEnum("team_role", ["LEADER", "MEMBER"]);
 export const submissionStatus = pgEnum("submission_status", [
@@ -254,6 +259,10 @@ export const submissionFiles = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "bigint" }).notNull(),
     checksumSha256: varchar("checksum_sha256").notNull(),
     scanStatus: scanStatus("scan_status").notNull().default("PENDING_SCAN"),
+    scanRejectionReason: varchar("scan_rejection_reason").$type<
+      z.infer<typeof rejectionReason>
+    >(),
+    pdfMetadata: jsonb("pdf_metadata").$type<z.infer<typeof pdfMetadata>>(),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -309,13 +318,67 @@ export const fileScanOutbox = pgTable(
       .notNull()
       .defaultNow(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
   },
   (table) => [
     index("file_scan_outbox_pending_idx")
       .on(table.nextAttemptAt, table.fileId)
-      .where(sql`${table.publishedAt} is null`),
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
   ],
 );
+
+export const scanEmailOutbox = pgTable(
+  "scan_email_outbox",
+  {
+    fileId: uuid("file_id")
+      .primaryKey()
+      .references(() => submissionFiles.id),
+    payload: jsonb("payload").$type<ScanEmailJob>().notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
+  },
+  (table) => [
+    index("scan_email_outbox_pending_idx")
+      .on(table.nextAttemptAt, table.fileId)
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
+  ],
+);
+
+export const notificationOutbox = pgTable(
+  "notification_outbox",
+  {
+    deliveryKey: varchar("delivery_key", { length: 150 }).primaryKey(),
+    correlationId: uuid("correlation_id").notNull(),
+    payload: jsonb("payload").$type<EmailJob>().notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    failureCode: varchar("failure_code"),
+  },
+  (table) => [
+    index("notification_outbox_pending_idx")
+      .on(table.nextAttemptAt, table.deliveryKey)
+      .where(sql`${table.publishedAt} is null and ${table.failedAt} is null`),
+  ],
+);
+
+export const emailDeliveries = pgTable("email_deliveries", {
+  deliveryKey: varchar("delivery_key", { length: 150 }).primaryKey(),
+  requestFingerprint: varchar("request_fingerprint", { length: 64 }).notNull(),
+  firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  providerId: varchar("provider_id", { length: 128 }),
+  failureCode: varchar("failure_code", { length: 64 }),
+});
 
 export const evaluatorAssignments = pgTable(
   "evaluator_assignments",

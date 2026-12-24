@@ -314,7 +314,7 @@ export const faqs = [
   {
     question: "How do I register for the event?",
     answer:
-      "Registration opens soon right here on the InnoFusion 4.0 portal. Keep an eye on the Registration section and our social channels for the official launch.",
+      "Create an account in the Registration section. Once you’re signed in, you can create a team or join one with an invitation.",
   },
   {
     question: "Is participation individual or team-based?",

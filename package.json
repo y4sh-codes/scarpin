@@ -15,7 +15,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "knip": "knip --strict",
     "format": "biome format --write .",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test --pass-with-no-tests",
+    "test:portal": "playwright test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.0.0",
@@ -47,6 +48,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.0",
+    "@playwright/test": "^1.66.1",
     "@types/bun": "^1.3.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.0.0",

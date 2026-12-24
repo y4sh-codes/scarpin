@@ -72,16 +72,12 @@ export function Companion({
         aria-expanded={open}
         aria-controls={tipId}
         onClick={() => setOpen((value) => !value)}
-        initial={
-          reduced
-            ? false
-            : {
-                opacity: 0,
-                y: motionTokens.distance.lg,
-                scale: 0.5,
-                rotate: -5,
-              }
-        }
+        initial={{
+          opacity: 0,
+          y: motionTokens.distance.lg,
+          scale: 0.5,
+          rotate: -5,
+        }}
         whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
         viewport={{ once: true, amount: 0.3 }}
         onViewportEnter={() => setEntered(true)}

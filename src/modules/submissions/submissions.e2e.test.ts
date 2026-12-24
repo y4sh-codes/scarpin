@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   HeadObjectCommand,
@@ -279,16 +280,32 @@ test.skipIf(process.env.SCARPIN_SUBMISSIONS_TEST_DB !== "1")(
         );
       }
 
-      const attempts = await Promise.all([
-        complete(leader.cookie, first.objectKey),
-        complete(leader.cookie, second.objectKey),
-      ]);
+      const errors = spyOn(console, "error");
+      let attempts: Response[];
+      let retryLog: string | undefined;
+      try {
+        attempts = await Promise.all([
+          complete(leader.cookie, first.objectKey),
+          complete(leader.cookie, second.objectKey),
+        ]);
+        retryLog = errors.mock.calls
+          .map(([value]) => String(value))
+          .find((value) =>
+            value.includes('"event":"submissions.scan_dispatch_retry"'),
+          );
+      } finally {
+        errors.mockRestore();
+      }
       expect(attempts.map(({ status }) => status).sort()).toEqual([202, 409]);
       const winner = attempts[0].status === 202 ? 0 : 1;
       const winningKey = winner === 0 ? first.objectKey : second.objectKey;
       const response = statusResponse.parse(await attempts[winner].json());
       await expectError(attempts[1 - winner], 409, "SUBMISSION_EXISTS");
       expect(jobs).toHaveLength(1);
+      expect(JSON.parse(retryLog ?? "{}")).toMatchObject({
+        fileId: response.fileId,
+        correlationId: attempts[winner].headers.get("X-Request-ID"),
+      });
       const [file] = await db
         .select()
         .from(submissionFiles)
@@ -360,6 +377,46 @@ test.skipIf(process.env.SCARPIN_SUBMISSIONS_TEST_DB !== "1")(
         403,
         "TEAM_LEADER_REQUIRED",
       );
+
+      // Simulate a pending job archived by the previous publisher.
+      await db
+        .update(fileScanOutbox)
+        .set({
+          publishedAt: null,
+          failedAt: new Date(),
+          failureCode: "INVALID_PAYLOAD",
+          correlationId: "invalid diagnostic ID",
+          traceparent: "invalid trace context",
+        })
+        .where(eq(fileScanOutbox.fileId, response.fileId));
+      expect(await dispatchFileScan(response.fileId)).toBe(false);
+
+      const recovery = readFileSync(
+        new URL(
+          "../../db/migrations/0006_requeue_invalid_file_scan_jobs.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      await db.execute(sql.raw(recovery));
+      expect(await dispatchFileScan(response.fileId)).toBe(true);
+      expect(jobs).toHaveLength(3);
+      expect(jobs[2]).toEqual({
+        version: 1,
+        type: "file-scan",
+        fileId: response.fileId,
+        submissionId: response.submissionId,
+        jobId: response.fileId,
+        correlationId: response.fileId,
+      });
+      const [recovered] = await db
+        .select()
+        .from(fileScanOutbox)
+        .where(eq(fileScanOutbox.fileId, response.fileId));
+      expect(recovered.publishedAt).toBeInstanceOf(Date);
+      expect(recovered.failedAt).toBeNull();
+      expect(recovered.failureCode).toBeNull();
+      expect(await dispatchFileScan(response.fileId)).toBe(false);
     } finally {
       clock.mockRestore();
       storage.mockRestore();

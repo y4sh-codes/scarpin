@@ -71,6 +71,7 @@ teamRoutes.post(
         context.var.principal.userId,
         context.req.valid("param").id,
         context.req.valid("json").invite_code,
+        context.var.requestId,
       );
       return { body: membership, status: created ? 201 : 200 };
     }),

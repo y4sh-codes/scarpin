@@ -14,6 +14,7 @@ import {
   useTransform,
 } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   type CSSProperties,
   type ReactNode,
@@ -215,6 +216,9 @@ function Header({
           })}
         </nav>
         <div className="header-cta-slot">
+          <Link className="header-sign-in" href="/sign-in">
+            Sign in
+          </Link>
           <AnimatePresence>
             {showRegister && (
               <motion.a
@@ -283,6 +287,9 @@ function Header({
                 <Arrow />
               </a>
             ))}
+            <Link href="/sign-in" onClick={() => setExpanded(false)}>
+              Sign in <Arrow />
+            </Link>
             <a
               className="button button--gold"
               href={registrationLink}
@@ -2034,9 +2041,7 @@ function KnowledgeChamber({ lowEnd }: { lowEnd: boolean }) {
   );
 }
 
-function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
-  const { fastDuration } = useAdaptedDurations(lowEnd);
-
+function SponsorsAndRegistration() {
   return (
     <section className="sponsors-band" aria-label="Sponsors and Registration">
       <div className="castle-return" aria-hidden="true" />
@@ -2050,19 +2055,17 @@ function SponsorsAndRegistration({ lowEnd }: { lowEnd: boolean }) {
         <div id="registration" className="registration-card">
           <p className="eyebrow">InnoFusion 4.0 · UEM Kolkata</p>
           <h2>Registration</h2>
-          <p>Registration dates are yet to be announced.</p>
-          <motion.a
-            className="button button--quiet"
-            href="#tracks"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{
-              duration: fastDuration,
-              ease: motionTokens.easing.sharp,
-            }}
-          >
-            Explore the tracks <Arrow />
-          </motion.a>
+          <div className="registration-actions">
+            <Link href="/sign-up" className="button button--gold">
+              Create an account <Arrow />
+            </Link>
+            <Link href="/sign-in" className="button button--quiet">
+              Sign in <Arrow />
+            </Link>
+          </div>
+          <Link className="registration-challenges" href="/domains">
+            Browse challenges <Arrow />
+          </Link>
         </div>
       </div>
       <Companion id="dumbledore" className="companion--sponsors" />
@@ -2377,7 +2380,7 @@ export function Landing() {
           <Rewards />
           <Grounds lowEnd={lowEnd} />
           <KnowledgeChamber lowEnd={lowEnd} />
-          <SponsorsAndRegistration lowEnd={lowEnd} />
+          <SponsorsAndRegistration />
         </main>
         <GreatHallArchives />
         <ThemeMusic />
