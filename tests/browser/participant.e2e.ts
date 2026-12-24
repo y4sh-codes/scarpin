@@ -5,6 +5,61 @@ import { test } from "./participant-fixtures";
 
 const fixture = readFileSync("src/modules/submissions/fixtures/clean.pdf");
 
+test("returning home skips the owl intro until the document is reloaded", async ({
+  page,
+}) => {
+  await page.route("**/*.mp3", (route) => route.abort());
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector(".arrival")) {
+        document.documentElement.dataset.arrivalMounted = "true";
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+  const documentElement = page.locator("html");
+  const portalLogo = page.getByRole("link", { name: "InnoFusion 4.0" });
+  const landingLogo = page.getByRole("link", { name: "InnoFusion 4.0 home" });
+  const skipIntro = page.getByRole("button", { name: "Skip intro" });
+
+  for (const route of ["/sign-in", "/sign-up", "/domains"]) {
+    await page.goto(route);
+    await portalLogo.click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(landingLogo).toBeVisible();
+    await expect(documentElement).not.toHaveAttribute(
+      "data-arrival-mounted",
+      "true",
+    );
+  }
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/domains$/);
+  await page.goForward();
+  await expect(landingLogo).toBeVisible();
+  await expect(documentElement).not.toHaveAttribute(
+    "data-arrival-mounted",
+    "true",
+  );
+
+  await landingLogo.click();
+  await expect(page).toHaveURL(/\/#home$/);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(skipIntro).toBeVisible();
+  await skipIntro.click();
+  await expect(skipIntro).toHaveCount(0);
+
+  const header = page.locator(".site-header");
+  if (!(await header.locator(".header-sign-in").isVisible())) {
+    await header.getByRole("button", { name: "Menu" }).click();
+  }
+  await header.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await portalLogo.click();
+  await expect(landingLogo).toBeVisible();
+  await expect(skipIntro).toHaveCount(0);
+});
+
 test("landing registration links reach the account forms and catalogue", async ({
   page,
 }) => {

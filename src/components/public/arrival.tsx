@@ -25,7 +25,13 @@ export function Arrival() {
 
   useEffect(() => {
     if (!visible || !canvas.current || !perch.current) return;
-    if (location.hash) {
+    const [navigation] = performance.getEntriesByType(
+      "navigation",
+    ) as PerformanceNavigationTiming[];
+    if (
+      (location.hash && location.hash !== "#home") ||
+      navigation?.type === "back_forward"
+    ) {
       setVisible(false);
       return;
     }

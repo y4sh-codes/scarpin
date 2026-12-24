@@ -30,6 +30,7 @@ import {
   motionTokens,
 } from "@/lib/motionTokens";
 import { Arrival } from "./arrival";
+import { usePlayArrival } from "./arrival-navigation";
 import { CelestialDial } from "./celestial-dial";
 import { Companion } from "./companion";
 import {
@@ -2226,6 +2227,7 @@ function GreatHallArchives() {
 }
 
 export function Landing() {
+  const playArrival = usePlayArrival();
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState("home");
   const [showNavRegister, setShowNavRegister] = useState(false);
@@ -2366,7 +2368,7 @@ export function Landing() {
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
-        <Arrival />
+        {playArrival && <Arrival />}
         <Header
           active={active}
           lowEnd={lowEnd}
