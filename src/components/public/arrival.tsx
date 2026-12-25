@@ -25,16 +25,6 @@ export function Arrival() {
 
   useEffect(() => {
     if (!visible || !canvas.current || !perch.current) return;
-    const [navigation] = performance.getEntriesByType(
-      "navigation",
-    ) as PerformanceNavigationTiming[];
-    if (
-      (location.hash && location.hash !== "#home") ||
-      navigation?.type === "back_forward"
-    ) {
-      setVisible(false);
-      return;
-    }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let renderer: Awaited<ReturnType<typeof createFlight>> | undefined;
     let disposed = false;
@@ -130,8 +120,14 @@ export function Arrival() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setVisible(false);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      // A cached document resumes the existing renderer and clock.
+      stopArrival();
+      setVisible(false);
+    };
+    function stopArrival() {
+      if (disposed) return;
       disposed = true;
       clearTimeout(flightMount);
       window.cancelAnimationFrame(frame);
@@ -143,7 +139,11 @@ export function Arrival() {
       window.removeEventListener("pointerdown", playCall);
       window.removeEventListener("keydown", playCall);
       window.removeEventListener("keydown", onKeyDown);
-    };
+      window.removeEventListener("pageshow", onPageShow);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pageshow", onPageShow);
+    return stopArrival;
   }, [visible]);
 
   if (!visible) return null;

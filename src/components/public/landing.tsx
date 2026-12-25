@@ -30,7 +30,7 @@ import {
   motionTokens,
 } from "@/lib/motionTokens";
 import { Arrival } from "./arrival";
-import { usePlayArrival } from "./arrival-navigation";
+import { useArrivalStatus } from "./arrival-navigation";
 import { CelestialDial } from "./celestial-dial";
 import { Companion } from "./companion";
 import {
@@ -2227,7 +2227,7 @@ function GreatHallArchives() {
 }
 
 export function Landing() {
-  const playArrival = usePlayArrival();
+  const arrivalStatus = useArrivalStatus();
   const root = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState("home");
   const [showNavRegister, setShowNavRegister] = useState(false);
@@ -2291,9 +2291,9 @@ export function Landing() {
   }, [chronicleProgress]);
 
   useEffect(() => {
-    if (!root.current) return;
+    if (!root.current || arrivalStatus === "checking") return;
     return initLandingAnime(root.current, lowEnd);
-  }, [lowEnd]);
+  }, [arrivalStatus, lowEnd]);
 
   useGSAP(
     () => {
@@ -2368,7 +2368,7 @@ export function Landing() {
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
-        {playArrival && <Arrival />}
+        {arrivalStatus === "play" && <Arrival />}
         <Header
           active={active}
           lowEnd={lowEnd}

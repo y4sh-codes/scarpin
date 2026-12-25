@@ -5,10 +5,7 @@ import { test } from "./participant-fixtures";
 
 const fixture = readFileSync("src/modules/submissions/fixtures/clean.pdf");
 
-test("returning home skips the owl intro until the document is reloaded", async ({
-  page,
-}) => {
-  await page.route("**/*.mp3", (route) => route.abort());
+async function trackArrivalMount(page: Page) {
   await page.addInitScript(() => {
     new MutationObserver(() => {
       if (document.querySelector(".arrival")) {
@@ -16,6 +13,13 @@ test("returning home skips the owl intro until the document is reloaded", async 
       }
     }).observe(document, { childList: true, subtree: true });
   });
+}
+
+test("returning home skips the owl intro until the document is reloaded", async ({
+  page,
+}) => {
+  await page.route("**/*.mp3", (route) => route.abort());
+  await trackArrivalMount(page);
 
   const documentElement = page.locator("html");
   const portalLogo = page.getByRole("link", { name: "InnoFusion 4.0" });
@@ -60,16 +64,52 @@ test("returning home skips the owl intro until the document is reloaded", async 
   await expect(skipIntro).toHaveCount(0);
 });
 
+test("restoring the cached homepage dismisses an in-progress owl intro", async ({
+  page,
+}) => {
+  await page.route("**/*.mp3", (route) => route.abort());
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const skipIntro = page.getByRole("button", { name: "Skip intro" });
+  await expect(skipIntro).toBeVisible();
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: false }),
+    );
+  });
+  await expect(skipIntro).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expect(skipIntro).toHaveCount(0, { timeout: 1000 });
+  await expect(
+    page.getByRole("link", { name: "InnoFusion 4.0 home" }),
+  ).toBeVisible();
+});
+
 test("landing registration links reach the account forms and catalogue", async ({
   page,
 }) => {
   await page.route("**/*.mp3", (route) => route.abort());
-  await page.goto("/#registration");
+  await trackArrivalMount(page);
+  const initialResponse = await page.goto("/#registration", {
+    waitUntil: "domcontentloaded",
+  });
+  expect(initialResponse?.ok()).toBe(true);
+  expect(await initialResponse?.text()).not.toContain('class="arrival"');
+  await expect(page.locator(".arrival")).toHaveCount(0);
+
   const registration = page.getByRole("region", {
     name: "Sponsors and Registration",
   });
   await registration.getByRole("link", { name: "Create an account" }).click();
   await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-arrival-mounted",
+    "true",
+  );
   await expect(
     page.getByRole("heading", { name: "Create your account" }),
   ).toBeVisible();
