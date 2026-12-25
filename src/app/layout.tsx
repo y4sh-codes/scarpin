@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { ArrivalNavigation } from "@/components/public/arrival-navigation";
 import "@fontsource-variable/cinzel";
 import "@fontsource-variable/dm-sans";
 import "lenis/dist/lenis.css";
@@ -33,7 +34,9 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className={`${lumos.variable} ${cormorant.variable}`}>
-      <body>{children}</body>
+      <body>
+        <ArrivalNavigation>{children}</ArrivalNavigation>
+      </body>
     </html>
   );
 }
